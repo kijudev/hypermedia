@@ -12,6 +12,7 @@ import (
 
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/sqlite"
+	"hypermedia/pkg/web"
 )
 
 // routesDeps is what the handlers need.
@@ -23,6 +24,14 @@ type routesDeps struct {
 // routes returns the app's HTTP handlers.
 func routes(d routesDeps) http.Handler {
 	router := chi.NewRouter()
+	router.Use(
+		web.RequestID,        // first, so every log line below carries request_id
+		web.AccessLog(d.Log), // sees the status Recover writes
+		web.Recover(d.Log),
+		http.NewCrossOriginProtection().Handler, // CSRF: rejects cross-origin unsafe requests
+		web.SecureHeaders,
+		web.MaxBody(web.DefaultMaxBody),
+	)
 
 	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		if err := index().Render(r.Context(), w); err != nil {
