@@ -18,12 +18,12 @@ func Field(field, code string, params ...any) FieldError {
 		return fe
 	}
 
-	if len(params)%2 != 0 {
+	if len(params)%pairLen != 0 {
 		panic("apperr.Field: params must be key/value pairs")
 	}
 
-	fe.Params = make(map[string]any, len(params)/2)
-	for i := 0; i < len(params); i += 2 {
+	fe.Params = make(map[string]any, len(params)/pairLen)
+	for i := 0; i < len(params); i += pairLen {
 		key, ok := params[i].(string)
 		if !ok {
 			panic("apperr.Field: param keys must be strings")

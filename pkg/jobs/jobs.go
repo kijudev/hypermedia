@@ -39,12 +39,12 @@ type Job interface {
 }
 
 type Options struct {
-	Workers      int           // goroutines running jobs; default 4
-	PollInterval time.Duration // how often idle workers look for jobs; default 1s
-	Timeout      time.Duration // per run of a job; default 5m
-	MaxAttempts  int           // default for Enqueue; default 5
-	KeepDone     time.Duration // history kept for done jobs; default 7 days
-	KeepFailed   time.Duration // history kept for failed jobs; default 30 days
+	Workers      int           // goroutines running jobs; DefaultWorkers
+	PollInterval time.Duration // how often idle workers look for jobs; DefaultPollInterval
+	Timeout      time.Duration // per run of a job; DefaultTimeout
+	MaxAttempts  int           // default for Enqueue; DefaultMaxAttempts
+	KeepDone     time.Duration // history kept for done jobs; DefaultKeepDone
+	KeepFailed   time.Duration // history kept for failed jobs; DefaultKeepFailed
 	Clock        clock.Clock   // default clock.System
 	Logger       *slog.Logger
 }
@@ -86,27 +86,27 @@ type recurring struct {
 
 func New(db DB, opts Options) *Queue {
 	if opts.Workers <= 0 {
-		opts.Workers = 4
+		opts.Workers = DefaultWorkers
 	}
 
 	if opts.PollInterval <= 0 {
-		opts.PollInterval = time.Second
+		opts.PollInterval = DefaultPollInterval
 	}
 
 	if opts.Timeout <= 0 {
-		opts.Timeout = 5 * time.Minute
+		opts.Timeout = DefaultTimeout
 	}
 
 	if opts.MaxAttempts <= 0 {
-		opts.MaxAttempts = 5
+		opts.MaxAttempts = DefaultMaxAttempts
 	}
 
 	if opts.KeepDone <= 0 {
-		opts.KeepDone = 7 * 24 * time.Hour
+		opts.KeepDone = DefaultKeepDone
 	}
 
 	if opts.KeepFailed <= 0 {
-		opts.KeepFailed = 30 * 24 * time.Hour
+		opts.KeepFailed = DefaultKeepFailed
 	}
 
 	if opts.Clock == nil {
@@ -131,7 +131,7 @@ func New(db DB, opts Options) *Queue {
 	}
 
 	Handle(q, q.cleanup)
-	Every(q, time.Hour, cleanup{})
+	Every(q, cleanupInterval, cleanup{})
 
 	return q
 }
@@ -250,7 +250,7 @@ func insert(ctx context.Context, db dbtx.DBTX, kind string, payload []byte, o en
 		unique = o.unique
 	}
 
-	id := secure.ID("job")
+	id := secure.ID(idPrefix)
 
 	res, err := db.ExecContext(ctx, `
 		INSERT INTO jobs (id, kind, payload, status, max_attempts, run_at, unique_key, created_at)

@@ -26,16 +26,6 @@ type prettyHandler struct {
 	attrs  []byte // attributes from WithAttrs, already formatted
 }
 
-const (
-	reset  = "\x1b[0m"
-	dim    = "\x1b[2m"
-	red    = "\x1b[31m"
-	green  = "\x1b[32m"
-	yellow = "\x1b[33m"
-	blue   = "\x1b[34m"
-	cyan   = "\x1b[36m"
-)
-
 func newPretty(out io.Writer, source bool) *prettyHandler {
 	return &prettyHandler{mu: &sync.Mutex{}, out: out, source: source, color: isTerminal(out)}
 }
@@ -60,11 +50,11 @@ func isTerminal(out io.Writer) bool {
 func (h *prettyHandler) Enabled(context.Context, slog.Level) bool { return true }
 
 func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
-	b := make([]byte, 0, 256)
+	b := make([]byte, 0, lineBufSize)
 
-	b = h.paint(b, dim, r.Time.Format("15:04:05.000"))
+	b = h.paint(b, dim, r.Time.Format(prettyTimeFormat))
 	b = append(b, ' ')
-	b = h.paint(b, levelColor(r.Level), fmt.Sprintf("%-5s", LevelName(r.Level)))
+	b = h.paint(b, levelColor(r.Level), fmt.Sprintf("%-*s", levelWidth, LevelName(r.Level)))
 
 	if h.module != "" {
 		b = append(b, ' ')

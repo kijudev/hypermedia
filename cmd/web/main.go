@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"time"
 
 	"github.com/starfederation/datastar-go/datastar"
 
@@ -74,8 +73,8 @@ func start() error {
 	server := &http.Server{
 		Addr:              cfg.ServerAddr,
 		Handler:           routes(db),
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
 		ErrorLog:          slog.NewLogLogger(logging.Module(logger, "http").Handler(), slog.LevelError),
 	}
 

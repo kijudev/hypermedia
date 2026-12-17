@@ -35,6 +35,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Messages for config and parse errors never include the value (it may be a secret).
 - Pure modern CSS, no Tailwind.
 - Writing: use "-", never em or en dashes.
+- No magic numbers: tunable values, sizes, timeouts and defaults are named constants in the package's `const.go` (defaults other packages need are exported as `Default*`); enum values stay next to their type.
 - Go style: leave a blank line after `if`/`for` blocks, before `defer` and before the final `return`.
 - When changing a package's API, update its page in `doc/` in the same change.
 

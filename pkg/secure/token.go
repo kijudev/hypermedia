@@ -7,9 +7,6 @@ import (
 	"encoding/base64"
 )
 
-// TokenSize is the number of random bytes in a token (256 bits).
-const TokenSize = 32
-
 // Token returns a secret random token: TokenSize bytes as unpadded base64url
 // (43 chars), safe in cookies and URLs. Give it to the user; store only
 // HashToken of it, so a leaked database can't be used to act as anyone.

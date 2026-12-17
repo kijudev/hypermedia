@@ -54,13 +54,13 @@ func Up(ctx context.Context, db *sql.DB, modules ...Module) ([]Result, error) {
 }
 
 func up(ctx context.Context, db *sql.DB, m Module) ([]Result, error) {
-	fsys, err := fs.Sub(m.FS, "migrations")
+	fsys, err := fs.Sub(m.FS, dir)
 	if err != nil {
 		return nil, err
 	}
 
 	p, err := goose.NewProvider(goose.DialectSQLite3, db, fsys,
-		goose.WithTableName("goose_"+m.Name),
+		goose.WithTableName(tablePrefix+m.Name),
 		goose.WithDisableGlobalRegistry(true),
 	)
 	if err != nil {

@@ -17,15 +17,6 @@ import (
 	"hypermedia/pkg/run"
 )
 
-const (
-	backoffBase = 10 * time.Second
-	backoffMax  = time.Hour
-
-	// leaseSlack keeps a job locked a little past its timeout, so a handler
-	// that is just finishing isn't claimed again by another worker.
-	leaseSlack = 30 * time.Second
-)
-
 type claimed struct {
 	id          string
 	kind        string
@@ -78,7 +69,7 @@ func (q *Queue) Run(ctx context.Context) error {
 		close(finished)
 	}()
 
-	wait := 5 * time.Second
+	wait := shutdownWait
 	if t, ok := run.Deadline(ctx); ok {
 		wait = time.Until(t)
 	}
@@ -117,7 +108,7 @@ func (q *Queue) scheduleNext(ctx context.Context, db dbtx.DBTX, r recurring, run
 		return err
 	}
 
-	o := enqueueOptions{runAt: runAt, unique: "every:" + r.job.Kind(), maxAttempts: q.opts.MaxAttempts}
+	o := enqueueOptions{runAt: runAt, unique: everyKeyPrefix + r.job.Kind(), maxAttempts: q.opts.MaxAttempts}
 	_, err = insert(ctx, db, r.job.Kind(), payload, o, q.opts.Clock.Now())
 
 	return err
@@ -336,7 +327,7 @@ func safeCall(ctx context.Context, h handler, payload []byte) (err error) {
 // and the full step.
 func backoff(attempt int) time.Duration {
 	d := backoffMax
-	if attempt < 20 {
+	if attempt < backoffMaxShift {
 		d = min(backoffBase<<(attempt-1), backoffMax)
 	}
 

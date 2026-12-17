@@ -31,12 +31,12 @@ var ErrClosed = errors.New("events: bus closed")
 
 type Options struct {
 	// Buffer is each subscriber's queue size; when full, Publish waits.
-	// Defaults to 64.
+	// Defaults to DefaultBuffer.
 	Buffer int
 
 	// DrainTimeout is how long queued events get to be handled on shutdown
 	// when not under run.Run; under it the bus drains until run.Deadline.
-	// Defaults to 5s.
+	// Defaults to DefaultDrainTimeout.
 	DrainTimeout time.Duration
 	Logger       *slog.Logger
 }
@@ -74,11 +74,11 @@ type subscriber struct {
 
 func New(opts Options) *Bus {
 	if opts.Buffer <= 0 {
-		opts.Buffer = 64
+		opts.Buffer = DefaultBuffer
 	}
 
 	if opts.DrainTimeout <= 0 {
-		opts.DrainTimeout = 5 * time.Second
+		opts.DrainTimeout = DefaultDrainTimeout
 	}
 
 	log := opts.Logger

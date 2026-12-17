@@ -108,9 +108,7 @@ func Run(ctx context.Context, opts Options, components ...Component) error {
 
 	stopSignals()
 
-	// Components aim for 90% of the timeout; the rest is slack before Run
-	// gives up on them.
-	dl.set(time.Now().Add(opts.ShutdownTimeout * 9 / 10))
+	dl.set(time.Now().Add(opts.ShutdownTimeout * deadlinePercent / 100))
 
 	timeout := time.NewTimer(opts.ShutdownTimeout)
 	defer timeout.Stop()

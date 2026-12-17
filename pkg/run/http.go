@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 )
 
 // HTTPServer runs srv as a Component. On shutdown it stops accepting
@@ -43,7 +42,8 @@ func HTTPServer(srv *http.Server) func(ctx context.Context) error {
 }
 
 // shutdownContext is a context for cleaning up after ctx was cancelled: it
-// keeps ctx's values and ends at Deadline(ctx), or after 10s outside Run.
+// keeps ctx's values and ends at Deadline(ctx), or after httpShutdownTimeout
+// outside Run.
 func shutdownContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	base := context.WithoutCancel(ctx)
 
@@ -51,5 +51,5 @@ func shutdownContext(ctx context.Context) (context.Context, context.CancelFunc) 
 		return context.WithDeadline(base, t)
 	}
 
-	return context.WithTimeout(base, 10*time.Second)
+	return context.WithTimeout(base, httpShutdownTimeout)
 }

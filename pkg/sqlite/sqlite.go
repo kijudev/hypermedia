@@ -30,7 +30,7 @@ var _ dbtx.Transactor = (*DB)(nil)
 
 var pragmas = []string{
 	"journal_mode(WAL)",
-	"busy_timeout(5000)",
+	fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()),
 	"foreign_keys(ON)",
 	"synchronous(NORMAL)",
 }
@@ -43,7 +43,7 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		return nil, fmt.Errorf("sqlite: open writer: %w", err)
 	}
 
-	write.SetMaxOpenConns(1)
+	write.SetMaxOpenConns(writerConns)
 
 	read, err := open(ctx, path, "_pragma=query_only(1)")
 	if err != nil {
@@ -52,7 +52,7 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		return nil, fmt.Errorf("sqlite: open reader: %w", err)
 	}
 
-	read.SetMaxOpenConns(max(4, runtime.NumCPU()))
+	read.SetMaxOpenConns(max(minReaderConns, runtime.NumCPU()))
 
 	return &DB{Write: write, Read: read}, nil
 }

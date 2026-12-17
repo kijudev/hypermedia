@@ -28,10 +28,6 @@ const (
 	FormatJSON   Format = "json"
 )
 
-// ModuleKey is the attribute that names a logger's module, for per-module
-// levels and the module column in pretty output.
-const ModuleKey = "module"
-
 type Options struct {
 	Format Format // defaults to FormatPretty
 	Levels Levels
@@ -89,7 +85,7 @@ func Trace(ctx context.Context, l *slog.Logger, msg string, args ...any) {
 
 	// Record the caller of Trace, not Trace itself, as the source.
 	var pcs [1]uintptr
-	runtime.Callers(2, pcs[:])
+	runtime.Callers(callerSkip, pcs[:])
 
 	r := slog.NewRecord(time.Now(), LevelTrace, msg, pcs[0])
 	r.Add(args...)

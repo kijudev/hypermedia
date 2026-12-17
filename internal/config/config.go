@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"hypermedia/pkg/config"
+	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/logging"
 )
 
@@ -33,7 +34,7 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	env, err := config.FromOS(".env")
+	env, err := config.FromOS(dotenvFile)
 	if err != nil {
 		return Config{}, err
 	}
@@ -50,16 +51,16 @@ func Load() (Config, error) {
 
 	cfg := Config{
 		AppMode:    mode,
-		ServerAddr: env.String("SERVER_ADDR", ":8080"),
-		DBPath:     env.String("DB_PATH", "app.db"),
+		ServerAddr: env.String("SERVER_ADDR", defaultServerAddr),
+		DBPath:     env.String("DB_PATH", defaultDBPath),
 		LogLevels:  config.Parse(env, "LOG_LEVEL", defaultLevels, errLogLevel, logging.ParseLevels),
 		LogFormat: config.OneOf(env, "LOG_FORMAT", format,
 			logging.FormatPretty, logging.FormatText, logging.FormatJSON),
 		LogSource:       env.Bool("LOG_SOURCE", source),
-		ShutdownTimeout: env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
-		JobWorkers:      env.Int("JOB_WORKERS", 4),
-		JobsKeepDone:    env.Duration("JOBS_KEEP_DONE", 7*24*time.Hour),
-		JobsKeepFailed:  env.Duration("JOBS_KEEP_FAILED", 30*24*time.Hour),
+		ShutdownTimeout: env.Duration("SHUTDOWN_TIMEOUT", defaultShutdownTimeout),
+		JobWorkers:      env.Int("JOB_WORKERS", jobs.DefaultWorkers),
+		JobsKeepDone:    env.Duration("JOBS_KEEP_DONE", jobs.DefaultKeepDone),
+		JobsKeepFailed:  env.Duration("JOBS_KEEP_FAILED", jobs.DefaultKeepFailed),
 	}
 
 	if err := env.Err(); err != nil {
