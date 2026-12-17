@@ -220,7 +220,7 @@ u, err := s.users.ByEmail(ctx, email)
 
 ## Build order
 
-1. ~~`pkg/clock`, `pkg/token`, `pkg/id`~~ done
+1. ~~`pkg/clock`, `pkg/secure` (tokens + IDs)~~ done
 2. `pkg/dbtx`, `pkg/sqlite`, `pkg/migrate`
 3. Logging, `pkg/run`; `cmd/web` gets graceful shutdown
 4. `pkg/events`
