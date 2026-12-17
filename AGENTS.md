@@ -29,6 +29,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in the web layer.
 - Database: repositories hold a `dbtx.Conn` and have `WithTx`; services own transactions via `Tx` (doc/dbtx.md). Each module embeds its own goose migrations (doc/migrate.md).
 - Logging: services get `logging.Module(logger, "name")` in their constructor and always use the `*Context` methods (request attributes travel in ctx); `logging.Trace` for TRACE; errors via `logging.Err(err)`; never log secrets (doc/logging.md). Long-running parts are `run.Component`s, listed after what they depend on: they stop in reverse order (doc/run.md).
+- Events and jobs are `msg.Message`s with a stable `Kind()` (`module.snake_case`); both register with `Handle(x, "name", fn)` (doc/msg.md).
 - Events (`pkg/events`) are in-memory and lost on a crash: handlers for important work only enqueue a job (doc/events.md).
 - Jobs (`pkg/jobs`) run at least once: handlers must be safe to repeat; job kinds are stable strings; enqueue with `WithTx` next to the business write (doc/jobs.md).
 - Validate input with `pkg/validate` (doc/validate.md); field names are dot paths (`items.0.name`). Field errors are codes + params (JSON-friendly), never text.

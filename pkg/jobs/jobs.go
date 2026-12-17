@@ -4,10 +4,12 @@
 // at least once: a handler may run twice for the same job (e.g. after a crash
 // mid-run), so handlers must be safe to repeat.
 //
+// Jobs are msg.Messages, matched to their one handler by kind:
+//
 //	type Welcome struct{ To string }
 //	func (Welcome) Kind() string { return "mail.welcome" }
 //
-//	jobs.Handle(q, func(ctx context.Context, j Welcome) error { ... })
+//	jobs.Handle(q, "send-welcome", func(ctx context.Context, j Welcome) error { ... })
 //	q.Enqueue(ctx, Welcome{To: email}, jobs.Delay(time.Minute))
 //	q.WithTx(tx).Enqueue(ctx, Welcome{To: email}) // with the business write
 //	jobs.Every(q, time.Hour, SweepSessions{})
@@ -26,17 +28,12 @@ import (
 
 	"hypermedia/pkg/clock"
 	"hypermedia/pkg/dbtx"
+	"hypermedia/pkg/msg"
 	"hypermedia/pkg/secure"
 )
 
 //go:embed migrations/*.sql
 var Migrations embed.FS
-
-// Job is a job's payload: a struct, stored as JSON, with a kind name that
-// stays stable across renames of the Go type (it is stored in the database).
-type Job interface {
-	Kind() string
-}
 
 type Options struct {
 	Workers      int           // goroutines running jobs; DefaultWorkers
@@ -70,18 +67,21 @@ type core struct {
 	log  *slog.Logger
 
 	mu       sync.Mutex
-	handlers map[string]handler
+	handlers map[string]*handler // by kind
 	every    map[string]recurring
 	started  bool
 
 	wake chan struct{}
 }
 
-type handler func(ctx context.Context, payload []byte) error
+type handler struct {
+	name string
+	run  func(ctx context.Context, payload []byte) error
+}
 
 type recurring struct {
 	interval time.Duration
-	job      Job
+	job      msg.Message
 }
 
 func New(db DB, opts Options) *Queue {
@@ -123,24 +123,24 @@ func New(db DB, opts Options) *Queue {
 			db:       db,
 			opts:     opts,
 			log:      log,
-			handlers: map[string]handler{},
+			handlers: map[string]*handler{},
 			every:    map[string]recurring{},
 			wake:     make(chan struct{}, 1),
 		},
 		conn: db.Conn(),
 	}
 
-	Handle(q, q.cleanup)
+	Handle(q, "cleanup", q.cleanup)
 	Every(q, cleanupInterval, cleanup{})
 
 	return q
 }
 
-// Handle registers fn for jobs of type T. Call it while wiring the app,
-// before Run; registering a kind twice or after Run panics.
-func Handle[T Job](q *Queue, fn func(ctx context.Context, job T) error) {
-	var zero T
-	kind := zero.Kind()
+// Handle registers fn as the one handler for jobs of kind T, under a name
+// used in logs. Call it while wiring the app, before Run; registering a kind
+// twice or after Run panics. Payloads that don't decode fail permanently.
+func Handle[T msg.Message](q *Queue, name string, fn msg.Handler[T]) {
+	kind := msg.KindOf[T]()
 
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -153,20 +153,23 @@ func Handle[T Job](q *Queue, fn func(ctx context.Context, job T) error) {
 		panic("jobs: two handlers for " + kind)
 	}
 
-	q.handlers[kind] = func(ctx context.Context, payload []byte) error {
-		var job T
-		if err := json.Unmarshal(payload, &job); err != nil {
-			return Permanent(fmt.Errorf("decode payload: %w", err))
-		}
+	q.handlers[kind] = &handler{
+		name: name,
+		run: func(ctx context.Context, payload []byte) error {
+			var job T
+			if err := json.Unmarshal(payload, &job); err != nil {
+				return msg.Permanent(fmt.Errorf("decode payload: %w", err))
+			}
 
-		return fn(ctx, job)
+			return msg.Call(ctx, fn, job)
+		},
 	}
 }
 
 // Every runs job every interval, starting when the app first runs. Only one
 // copy is ever waiting, however many times the app restarts. The next run is
 // scheduled when one finishes, whether it succeeded or finally failed.
-func Every(q *Queue, interval time.Duration, job Job) {
+func Every(q *Queue, interval time.Duration, job msg.Message) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
@@ -215,7 +218,7 @@ func MaxAttempts(n int) EnqueueOption {
 }
 
 // Enqueue stores job to run and returns its ID.
-func (q *Queue) Enqueue(ctx context.Context, job Job, opts ...EnqueueOption) (string, error) {
+func (q *Queue) Enqueue(ctx context.Context, job msg.Message, opts ...EnqueueOption) (string, error) {
 	now := q.opts.Clock.Now()
 	o := enqueueOptions{runAt: now, maxAttempts: q.opts.MaxAttempts}
 
@@ -285,16 +288,4 @@ func (q *Queue) notify() {
 	case q.wake <- struct{}{}:
 	default:
 	}
-}
-
-// permanent marks an error that retrying won't fix.
-type permanent struct{ err error }
-
-func (p permanent) Error() string { return p.err.Error() }
-func (p permanent) Unwrap() error { return p.err }
-
-// Permanent wraps err so the job fails at once instead of being retried,
-// e.g. for a payload that can never be processed.
-func Permanent(err error) error {
-	return permanent{err: err}
 }

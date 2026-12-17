@@ -6,7 +6,7 @@
 
 ## Defining a job
 
-A job is a JSON-serializable struct with a stable kind name. The kind is stored in the database, so it must not change when the Go type is renamed.
+A job is a [msg](msg.md) message: a JSON-serializable struct with a stable kind name. The kind is stored in the database, so it must not change when the Go type is renamed.
 
 ```go
 type Welcome struct{ UserID, To string }
@@ -16,22 +16,22 @@ func (Welcome) Kind() string { return "mail.welcome" }
 
 ## Handling
 
-Register handlers while wiring, before `Run`:
+Register the one handler per kind while wiring, before `Run`; the name shows up in logs:
 
 ```go
-jobs.Handle(q, func(ctx context.Context, j mail.Welcome) error {
+jobs.Handle(q, "send-welcome", func(ctx context.Context, j mail.Welcome) error {
 	return mailer.Send(ctx, welcomeMessage(j.To))
 })
 ```
 
-| Handler returns       | Result                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------- |
-| `nil`                 | `done`                                                                                            |
-| an error              | retried after backoff (10s, 20s, 40s, ... up to 1h, with jitter); `failed` after the last attempt |
-| `jobs.Permanent(err)` | `failed` at once, no retries (e.g. bad payload)                                                   |
-| a panic               | treated as an error                                                                               |
+| Handler returns      | Result                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `nil`                | `done`                                                                                            |
+| an error             | retried after backoff (10s, 20s, 40s, ... up to 1h, with jitter); `failed` after the last attempt |
+| `msg.Permanent(err)` | `failed` at once, no retries (e.g. bad payload)                                                   |
+| a panic              | treated as an error                                                                               |
 
-The handler's context carries `job`, `kind` and `attempt` as log attributes and ends after `Options.Timeout`.
+The handler's context carries `kind`, `handler`, `job` and `attempt` as log attributes and ends after `Options.Timeout`.
 
 ## Enqueueing
 

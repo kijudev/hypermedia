@@ -1,16 +1,20 @@
-// Package events is an in-memory, asynchronous event bus, typed by Go type.
+// Package events is an in-memory, asynchronous event bus. Events are
+// msg.Messages, matched to handlers by kind.
 //
 //	type UserRegistered struct{ UserID, Email string }
+//	func (UserRegistered) Kind() string { return "auth.user_registered" }
 //
-//	events.Subscribe(bus, "send-welcome", func(ctx context.Context, e auth.UserRegistered) error {
-//		return q.Enqueue(ctx, mail.Welcome{To: e.Email})
+//	events.Handle(bus, "send-welcome", func(ctx context.Context, e auth.UserRegistered) error {
+//		_, err := q.Enqueue(ctx, mail.Welcome{To: e.Email})
+//		return err
 //	})
 //
-//	err := events.Publish(ctx, bus, auth.UserRegistered{UserID: u.ID, Email: u.Email})
+//	err := bus.Publish(ctx, auth.UserRegistered{UserID: u.ID, Email: u.Email})
 //
-// Each subscriber has its own goroutine and buffered queue and gets events in
-// publish order. Events live only in memory and are lost on a crash: work
-// that must happen goes through a job, enqueued by the handler.
+// An event can have many handlers; each has its own goroutine and buffered
+// queue and gets events in publish order. Events live only in memory and are
+// lost on a crash: work that must happen goes through a job, enqueued by the
+// handler.
 package events
 
 import (
@@ -18,11 +22,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
 	"sync"
 	"time"
 
 	"hypermedia/pkg/logging"
+	"hypermedia/pkg/msg"
 	"hypermedia/pkg/run"
 )
 
@@ -30,7 +34,7 @@ import (
 var ErrClosed = errors.New("events: bus closed")
 
 type Options struct {
-	// Buffer is each subscriber's queue size; when full, Publish waits.
+	// Buffer is each handler's queue size; when full, Publish waits.
 	// Defaults to DefaultBuffer.
 	Buffer int
 
@@ -41,14 +45,14 @@ type Options struct {
 	Logger       *slog.Logger
 }
 
-// Bus delivers events to subscribers. Subscribe before Run; Run is a
+// Bus delivers events to handlers. Register handlers before Run; Run is a
 // run.Component.
 type Bus struct {
 	opts Options
 	log  *slog.Logger
 
 	mu       sync.RWMutex
-	subs     map[reflect.Type][]*subscriber
+	handlers map[string][]*handler // by kind
 	started  bool
 	closed   bool
 	inflight sync.WaitGroup // Publish calls that may still send
@@ -62,14 +66,14 @@ type Bus struct {
 
 type envelope struct {
 	ctx   context.Context
-	event any
+	event msg.Message
 }
 
-type subscriber struct {
+type handler struct {
 	name   string
-	event  string // event type name, for logs
+	kind   string
 	queue  chan envelope
-	handle func(ctx context.Context, e any) error
+	handle func(ctx context.Context, e msg.Message) error
 }
 
 func New(opts Options) *Bus {
@@ -89,46 +93,52 @@ func New(opts Options) *Bus {
 	hard, stop := context.WithCancel(context.Background())
 
 	return &Bus{
-		opts:   opts,
-		log:    log,
-		subs:   map[reflect.Type][]*subscriber{},
-		done:   make(chan struct{}),
-		sealed: make(chan struct{}),
-		hard:   hard,
-		stop:   stop,
+		opts:     opts,
+		log:      log,
+		handlers: map[string][]*handler{},
+		done:     make(chan struct{}),
+		sealed:   make(chan struct{}),
+		hard:     hard,
+		stop:     stop,
 	}
 }
 
-// Subscribe registers fn for events of type T, under a name used in logs.
-// Call it while wiring the app, before Run; later calls panic.
-func Subscribe[T any](b *Bus, name string, fn func(ctx context.Context, e T) error) {
+// Handle registers fn for events of kind T, under a name used in logs; an
+// event kind can have many handlers. Call it while wiring the app, before
+// Run; later calls panic.
+func Handle[T msg.Message](b *Bus, name string, fn msg.Handler[T]) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
 	if b.started {
-		panic("events: Subscribe after Run")
+		panic("events: Handle after Run")
 	}
 
-	t := reflect.TypeFor[T]()
-	b.subs[t] = append(b.subs[t], &subscriber{
+	kind := msg.KindOf[T]()
+	b.handlers[kind] = append(b.handlers[kind], &handler{
 		name:  name,
-		event: t.String(),
+		kind:  kind,
 		queue: make(chan envelope, b.opts.Buffer),
-		handle: func(ctx context.Context, e any) error {
-			return fn(ctx, e.(T))
+		handle: func(ctx context.Context, e msg.Message) error {
+			m, ok := e.(T)
+			if !ok {
+				return fmt.Errorf("kind %s: got %T, handler wants %T", kind, e, m)
+			}
+
+			return msg.Call(ctx, fn, m)
 		},
 	})
 }
 
-// Publish queues e for every subscriber of type T and returns once it is
-// queued, not handled. It waits while a subscriber's queue is full, until
-// ctx is cancelled (returning ctx.Err()) or the bus shuts down (ErrClosed);
-// subscribers before that one already have the event. With no subscribers
-// it does nothing.
+// Publish queues e for every handler of its kind and returns once it is
+// queued, not handled. It waits while a handler's queue is full, until ctx
+// is cancelled (returning ctx.Err()) or the bus shuts down (ErrClosed);
+// handlers before that one already have the event. With no handlers it does
+// nothing.
 //
 // Handlers get a context with ctx's values (request ID, logging attributes)
 // but not its cancellation, so they outlive the request.
-func Publish[T any](ctx context.Context, b *Bus, e T) error {
+func (b *Bus) Publish(ctx context.Context, e msg.Message) error {
 	// The lock is held only to check and register; waiting on a full queue
 	// happens outside it, so a Publish before Run can't block Run.
 	b.mu.RLock()
@@ -138,7 +148,7 @@ func Publish[T any](ctx context.Context, b *Bus, e T) error {
 		return ErrClosed
 	}
 
-	subs := b.subs[reflect.TypeFor[T]()]
+	hs := b.handlers[e.Kind()]
 	b.inflight.Add(1)
 	b.mu.RUnlock()
 
@@ -146,27 +156,27 @@ func Publish[T any](ctx context.Context, b *Bus, e T) error {
 
 	env := envelope{ctx: context.WithoutCancel(ctx), event: e}
 
-	for _, s := range subs {
-		if err := b.send(ctx, s, env); err != nil {
+	for _, h := range hs {
+		if err := b.send(ctx, h, env); err != nil {
 			return err
 		}
 
-		logging.Trace(ctx, b.log, "event queued", "event", s.event, "subscriber", s.name)
+		logging.Trace(ctx, b.log, "event queued", "kind", h.kind, "handler", h.name)
 	}
 
 	return nil
 }
 
-// send queues env for s, waiting only when the queue is full.
-func (b *Bus) send(ctx context.Context, s *subscriber, env envelope) error {
+// send queues env for h, waiting only when the queue is full.
+func (b *Bus) send(ctx context.Context, h *handler, env envelope) error {
 	select {
-	case s.queue <- env:
+	case h.queue <- env:
 		return nil
 	default:
 	}
 
 	select {
-	case s.queue <- env:
+	case h.queue <- env:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
@@ -175,19 +185,19 @@ func (b *Bus) send(ctx context.Context, s *subscriber, env envelope) error {
 	}
 }
 
-// Run starts the subscribers and blocks until ctx is cancelled. Then it stops
-// accepting events and lets subscribers handle what is queued, until
+// Run starts the handlers and blocks until ctx is cancelled. Then it stops
+// accepting events and lets handlers finish what is queued, until
 // run.Deadline (or DrainTimeout); events still queued after that are logged
 // as lost.
 func (b *Bus) Run(ctx context.Context) error {
 	b.mu.Lock()
 	b.started = true
 
-	for _, subs := range b.subs {
-		for _, s := range subs {
+	for _, hs := range b.handlers {
+		for _, h := range hs {
 			b.wg.Add(1)
 
-			go b.work(s)
+			go b.work(h)
 		}
 	}
 
@@ -235,70 +245,64 @@ func (b *Bus) drainTime(ctx context.Context) time.Duration {
 	return b.opts.DrainTimeout
 }
 
-// work handles s's events in order until the bus is sealed, then drains.
+// work handles h's events in order until the bus is sealed, then drains.
 // Once the drain deadline passes it stops; what is still queued is lost.
-func (b *Bus) work(s *subscriber) {
+func (b *Bus) work(h *handler) {
 	defer b.wg.Done()
 
 	for b.hard.Err() == nil {
 		select {
-		case env := <-s.queue:
-			b.deliver(s, env)
+		case env := <-h.queue:
+			b.deliver(h, env)
 		case <-b.sealed:
-			b.drain(s)
+			b.drain(h)
 
 			return
 		}
 	}
 }
 
-// drain handles what is left in s's queue until it is empty or the drain
+// drain handles what is left in h's queue until it is empty or the drain
 // deadline passes.
-func (b *Bus) drain(s *subscriber) {
+func (b *Bus) drain(h *handler) {
 	for b.hard.Err() == nil {
 		select {
-		case env := <-s.queue:
-			b.deliver(s, env)
+		case env := <-h.queue:
+			b.deliver(h, env)
 		default:
 			return
 		}
 	}
 }
 
-// deliver runs one handler: errors and panics are logged, never propagated.
-// The handler's context is cancelled only if the drain deadline passes.
-func (b *Bus) deliver(s *subscriber, env envelope) {
+// deliver runs one handler; errors (panics included) are logged, never
+// propagated. The handler's context is cancelled only if the drain deadline
+// passes.
+func (b *Bus) deliver(h *handler, env envelope) {
 	ctx, cancel := context.WithCancel(env.ctx)
 	defer cancel()
 
 	stop := context.AfterFunc(b.hard, cancel)
 	defer stop()
 
-	attrs := []any{"event", s.event, "subscriber", s.name}
-
-	defer func() {
-		if p := recover(); p != nil {
-			b.log.ErrorContext(ctx, "event handler panicked", append(attrs, "panic", fmt.Sprint(p))...)
-		}
-	}()
-
+	ctx = logging.WithAttrs(ctx, "kind", h.kind, "handler", h.name)
 	start := time.Now()
 
-	if err := s.handle(ctx, env.event); err != nil {
-		b.log.ErrorContext(ctx, "event handler failed", append(attrs, logging.Err(err))...)
+	if err := h.handle(ctx, env.event); err != nil {
+		b.log.ErrorContext(ctx, "event handler failed", logging.Err(err))
 
 		return
 	}
 
-	logging.Trace(ctx, b.log, "event handled", append(attrs, "took", time.Since(start))...)
+	logging.Trace(ctx, b.log, "event handled", "took", time.Since(start))
 }
 
 func (b *Bus) queued() int {
 	n := 0
 
-	for _, subs := range b.subs {
-		for _, s := range subs {
-			n += len(s.queue)
+	for _, hs := range b.handlers {
+		for _, h := range hs {
+			n += len(h.queue)
 		}
 	}
 

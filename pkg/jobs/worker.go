@@ -14,6 +14,7 @@ import (
 
 	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/logging"
+	"hypermedia/pkg/msg"
 	"hypermedia/pkg/run"
 )
 
@@ -191,7 +192,12 @@ func (q *Queue) claim(ctx context.Context, kinds []string) (*claimed, error) {
 // ctx's values, ends after Options.Timeout, and is cancelled early only when
 // shutdown passes its deadline (hard).
 func (q *Queue) execute(ctx, hard context.Context, j *claimed) {
-	ctx = logging.WithAttrs(context.WithoutCancel(ctx), "job", j.id, "kind", j.kind, "attempt", j.attempt)
+	q.mu.Lock()
+	h := q.handlers[j.kind]
+	q.mu.Unlock()
+
+	ctx = logging.WithAttrs(context.WithoutCancel(ctx),
+		"kind", j.kind, "handler", h.name, "job", j.id, "attempt", j.attempt)
 
 	jctx, cancel := context.WithTimeout(ctx, q.opts.Timeout)
 	defer cancel()
@@ -199,12 +205,8 @@ func (q *Queue) execute(ctx, hard context.Context, j *claimed) {
 	stop := context.AfterFunc(hard, cancel)
 	defer stop()
 
-	q.mu.Lock()
-	h := q.handlers[j.kind]
-	q.mu.Unlock()
-
 	start := time.Now()
-	err := safeCall(jctx, h, j.payload)
+	err := h.run(jctx, j.payload)
 	took := time.Since(start)
 
 	switch {
@@ -214,7 +216,7 @@ func (q *Queue) execute(ctx, hard context.Context, j *claimed) {
 	case hard.Err() != nil:
 		q.log.WarnContext(ctx, "job interrupted by shutdown; will run again", "took", took)
 		q.record(ctx, j, q.release)
-	case errors.As(err, new(permanent)) || j.attempt >= j.maxAttempts:
+	case msg.IsPermanent(err) || j.attempt >= j.maxAttempts:
 		q.log.ErrorContext(ctx, "job failed", "took", took, logging.Err(err))
 		q.record(ctx, j, func(ctx context.Context, db dbtx.DBTX, j *claimed) error {
 			return q.fail(ctx, db, j, err)
@@ -309,17 +311,6 @@ func (q *Queue) next(ctx context.Context, db dbtx.DBTX, j *claimed, now time.Tim
 	}
 
 	return q.scheduleNext(ctx, db, r, now.Add(r.interval))
-}
-
-// safeCall runs a handler, turning a panic into an error.
-func safeCall(ctx context.Context, h handler, payload []byte) (err error) {
-	defer func() {
-		if p := recover(); p != nil {
-			err = fmt.Errorf("panic: %v", p)
-		}
-	}()
-
-	return h(ctx, payload)
 }
 
 // backoff is exponential from backoffBase, capped at backoffMax, with jitter

@@ -17,6 +17,7 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [run.md](run.md)           | `pkg/run`                       | Starting and stopping components, graceful shutdown           |
 | [events.md](events.md)     | `pkg/events`                    | In-memory async typed events, drain on shutdown               |
 | [jobs.md](jobs.md)         | `pkg/jobs`                      | Durable SQLite job queue: retries, schedules, outbox          |
+| [msg.md](msg.md)           | `pkg/msg`                       | What events and jobs share: kinds, handlers, permanent errors |
 
 [plan.md](plan.md) holds what is decided but not built yet.
 
