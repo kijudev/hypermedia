@@ -1,0 +1,61 @@
+package main
+
+templ Index() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>hypermedia</title>
+			<script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.5/bundles/datastar.js"></script>
+			<style>
+				@layer reset, base;
+
+				@layer reset {
+					*, *::before, *::after { box-sizing: border-box; margin: 0; }
+				}
+
+				@layer base {
+					:root {
+						color-scheme: light dark;
+						--bg: light-dark(#fafafa, #111);
+						--fg: light-dark(#111, #eee);
+						--accent: oklch(65% 0.18 250);
+					}
+
+					body {
+						font-family: system-ui, sans-serif;
+						background: var(--bg);
+						color: var(--fg);
+						min-height: 100dvh;
+						display: grid;
+						place-content: center;
+						gap: 1rem;
+						padding-inline: 1rem;
+
+						& button {
+							font: inherit;
+							padding: 0.5rem 1rem;
+							border: 0;
+							border-radius: 0.5rem;
+							background: var(--accent);
+							color: white;
+							cursor: pointer;
+
+							&:hover { background: oklch(from var(--accent) calc(l - 0.08) c h); }
+						}
+					}
+				}
+			</style>
+		</head>
+		<body>
+			<h1>hypermedia</h1>
+			<button data-on:click="@get('/hello')">Ping server</button>
+			<p id="hello"></p>
+		</body>
+	</html>
+}
+
+templ Hello(sqliteVersion string) {
+	<p id="hello">Hello from Go — SQLite { sqliteVersion }</p>
+}
