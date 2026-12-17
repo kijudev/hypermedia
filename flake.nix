@@ -6,8 +6,10 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { nixpkgs, flake-utils, ... }:
-    flake-utils.lib.eachDefaultSystem (system:
+  outputs =
+    { nixpkgs, flake-utils, ... }:
+    flake-utils.lib.eachDefaultSystem (
+      system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
       in
@@ -21,8 +23,9 @@
             sqlite
           ];
 
-          # modernc.org/sqlite is pure Go, no cgo needed
+          # modernc.org/sqlite is pure Go, no cgo needed.
           CGO_ENABLED = "0";
         };
-      });
+      }
+    );
 }

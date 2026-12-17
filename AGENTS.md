@@ -1,0 +1,40 @@
+# AGENTS.md
+
+Go web app template: Go + templ + Datastar + SQLite, Nix flake dev shell, `just` for tasks.
+
+## Start here
+
+Read [doc/README.md](doc/README.md) first. It indexes one short page per package (layout, config, apperr, …). Check the relevant page before using or changing a package.
+
+## Layout
+
+- `cmd/<app>/` - binaries (`cmd/web` is the server)
+- `internal/` - app-specific code
+- `pkg/` - reusable code; most of the template lives here; never imports `internal/`
+- `tests/` - tests, outside the source tree
+- `doc/` - package docs
+
+## Commands
+
+Run inside the dev shell (`nix develop`, or direnv).
+
+- `just gen` - generate templ code (`*_templ.go` is gitignored; generate before `go vet`/`go build`)
+- `just run` / `just dev` - run / live reload
+- `just build`, `just fmt`, `just tidy`, `just clean`
+
+## Conventions
+
+- Minimal dependencies: prefer a small piece of own code in `pkg/` over a library.
+- Explicit over magic: no reflection-driven config, no globals; pass dependencies down from `main`.
+- Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in the web layer.
+- Field errors are codes + params, not text, so they can be translated where rendered.
+- Messages for config and parse errors never include the value (it may be a secret).
+- Pure modern CSS, no Tailwind.
+- Writing: use "-", never em or en dashes.
+- Go style: leave a blank line after `if`/`for` blocks, before `defer` and before the final `return`.
+- When changing a package's API, update its page in `doc/` in the same change.
+
+## Working with the user
+
+- Design is done step by step: for any new piece of architecture, propose 2-3 options with trade-offs and ask before implementing.
+- Flakes only see git-tracked files; new files need `git add`.

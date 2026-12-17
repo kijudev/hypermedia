@@ -1,0 +1,33 @@
+# Layout
+
+Go + templ + Datastar + SQLite, with a Nix dev shell and `just`.
+
+```
+cmd/<app>/     one directory per binary (cmd/web is the HTTP server)
+internal/      code specific to this app (its Config, later its domain)
+pkg/           reusable code with no app knowledge; most of the template lives here
+tests/         tests, kept outside the source tree
+doc/           these docs
+```
+
+Rule of thumb: `pkg/` never imports `internal/`. If something in `pkg/` needs app details, pass them in.
+
+## Tooling
+
+- `nix develop` (or direnv with `.envrc`) gives Go, gopls, gotools, just and sqlite.
+- templ is pinned in `go.mod` as a tool and runs as `go tool templ`, so the generator always matches the library.
+- SQLite uses `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`).
+- Datastar's client loads from the jsDelivr CDN in `cmd/web/index.templ`.
+- Flakes only see files tracked by git: `git add` new files.
+
+## Recipes
+
+| Command      | Does                                                             |
+| ------------ | ---------------------------------------------------------------- |
+| `just gen`   | generate Go from `.templ` files                                  |
+| `just run`   | generate, then run `cmd/web`                                     |
+| `just dev`   | live reload: regenerate, restart and refresh the browser on save |
+| `just build` | build `bin/web`                                                  |
+| `just fmt`   | format templ and Go                                              |
+| `just tidy`  | `go mod tidy`                                                    |
+| `just clean` | remove `bin/`, the database and generated `*_templ.go`           |
