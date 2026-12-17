@@ -84,17 +84,6 @@ Scope: core only. Not yet: password reset, email verification, login throttling.
 
 ## Supporting parts (decided)
 
-### pkg/run
-
-- App lifecycle: components with `Run(ctx) error` (HTTP server, job workers, event bus) start together.
-- SIGINT/SIGTERM cancels the context; every component gets `SHUTDOWN_TIMEOUT` to stop; the first failure stops the rest.
-
-### Logging
-
-- `slog` setup from config: text in dev, JSON in prod, `LOG_LEVEL`.
-- Helper to log errors with their `apperr` kind as a field.
-- Request IDs come with the web layer.
-
 ### pkg/events
 
 In-memory, asynchronous, typed by Go type.
@@ -154,13 +143,13 @@ jobs.Every(q, time.Hour, auth.SweepSessions{})     // recurring
 
 ### Config additions
 
-`LOG_LEVEL`, `SHUTDOWN_TIMEOUT`, `JOB_WORKERS`, `JOBS_KEEP_DONE`, `JOBS_KEEP_FAILED`.
+`JOB_WORKERS`, `JOBS_KEEP_DONE`, `JOBS_KEEP_FAILED`.
 
 ## Build order
 
 1. ~~`pkg/clock`, `pkg/secure` (tokens + IDs)~~ done
 2. ~~`pkg/dbtx`, `pkg/sqlite`, `pkg/migrate`~~ done
-3. Logging, `pkg/run`; `cmd/web` gets graceful shutdown
+3. ~~Logging, `pkg/run`; `cmd/web` gets graceful shutdown~~ done
 4. `pkg/events`
 5. `pkg/jobs` (with cleanup job)
 6. `pkg/mail` (console)

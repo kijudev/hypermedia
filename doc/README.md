@@ -13,6 +13,8 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [sqlite.md](sqlite.md)     | `pkg/sqlite`                    | Opening SQLite: writer and reader pools, pragmas              |
 | [dbtx.md](dbtx.md)         | `pkg/dbtx`                      | Transactions across repositories with `WithTx`                |
 | [migrate.md](migrate.md)   | `pkg/migrate`                   | Per-module SQL migrations with goose                          |
+| [logging.md](logging.md)   | `pkg/logging`                   | slog: TRACE..ERROR, per-module levels, context attributes     |
+| [run.md](run.md)           | `pkg/run`                       | Starting and stopping components, graceful shutdown           |
 
 [plan.md](plan.md) holds what is decided but not built yet.
 

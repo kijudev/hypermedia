@@ -1,0 +1,43 @@
+package run
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+)
+
+// HTTPServer runs srv as a Component. On shutdown it stops accepting
+// connections and waits up to timeout for requests in flight; connections
+// still open after that (long-lived SSE streams) are closed.
+func HTTPServer(srv *http.Server, timeout time.Duration) func(ctx context.Context) error {
+	return func(ctx context.Context) error {
+		errc := make(chan error, 1)
+		go func() {
+			errc <- srv.ListenAndServe()
+		}()
+
+		select {
+		case err := <-errc:
+			return err
+		case <-ctx.Done():
+		}
+
+		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+
+		if err := srv.Shutdown(sctx); err != nil {
+			if !errors.Is(err, context.DeadlineExceeded) {
+				return err
+			}
+
+			return srv.Close()
+		}
+
+		if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+
+		return nil
+	}
+}

@@ -2,8 +2,15 @@
 package config
 
 import (
+	"errors"
+	"log/slog"
+	"time"
+
 	"hypermedia/pkg/config"
+	"hypermedia/pkg/logging"
 )
+
+var errLogLevel = errors.New("must be like info or info,jobs=debug (levels: trace, debug, info, warn, error)")
 
 type AppMode string
 
@@ -13,9 +20,13 @@ const (
 )
 
 type Config struct {
-	AppMode    AppMode
-	ServerAddr string
-	DBPath     string
+	AppMode         AppMode
+	ServerAddr      string
+	DBPath          string
+	LogLevels       logging.Levels
+	LogFormat       logging.Format
+	LogSource       bool
+	ShutdownTimeout time.Duration
 }
 
 func Load() (Config, error) {
@@ -24,10 +35,25 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	mode := config.OneOf(env, "APP_MODE", AppModeDev, AppModeDev, AppModeProd)
+
+	// Defaults follow the mode: readable in dev, JSON without source in prod.
+	format, source := logging.FormatPretty, true
+	if mode == AppModeProd {
+		format, source = logging.FormatJSON, false
+	}
+
+	defaultLevels := logging.Levels{Default: slog.LevelInfo}
+
 	cfg := Config{
-		AppMode:    config.OneOf(env, "APP_MODE", AppModeDev, AppModeDev, AppModeProd),
+		AppMode:    mode,
 		ServerAddr: env.String("SERVER_ADDR", ":8080"),
 		DBPath:     env.String("DB_PATH", "app.db"),
+		LogLevels:  config.Parse(env, "LOG_LEVEL", defaultLevels, errLogLevel, logging.ParseLevels),
+		LogFormat: config.OneOf(env, "LOG_FORMAT", format,
+			logging.FormatPretty, logging.FormatText, logging.FormatJSON),
+		LogSource:       env.Bool("LOG_SOURCE", source),
+		ShutdownTimeout: env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
 	}
 
 	if err := env.Err(); err != nil {

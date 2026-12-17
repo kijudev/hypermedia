@@ -28,6 +28,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Explicit over magic: no reflection-driven config, no globals; pass dependencies down from `main`.
 - Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in the web layer.
 - Database: repositories hold a `dbtx.Conn` and have `WithTx`; services own transactions via `Tx` (doc/dbtx.md). Each module embeds its own goose migrations (doc/migrate.md).
+- Logging: services get `logging.Module(logger, "name")` in their constructor and always use the `*Context` methods (request attributes travel in ctx); `logging.Trace` for TRACE; errors via `logging.Err(err)`; never log secrets (doc/logging.md). Long-running parts are `run.Component`s (doc/run.md).
 - Validate input with `pkg/validate` (doc/validate.md); field names are dot paths (`items.0.name`). Field errors are codes + params (JSON-friendly), never text.
 - Messages for config and parse errors never include the value (it may be a secret).
 - Pure modern CSS, no Tailwind.

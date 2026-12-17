@@ -14,11 +14,15 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 
 ## Variables
 
-| Variable      | Default  | Values           |
-| ------------- | -------- | ---------------- |
-| `APP_MODE`    | `dev`    | `dev`, `prod`    |
-| `SERVER_ADDR` | `:8080`  | listen address   |
-| `DB_PATH`     | `app.db` | SQLite file path |
+| Variable           | Default                       | Values                                                                   |
+| ------------------ | ----------------------------- | ------------------------------------------------------------------------ |
+| `APP_MODE`         | `dev`                         | `dev`, `prod`                                                            |
+| `SERVER_ADDR`      | `:8080`                       | listen address                                                           |
+| `DB_PATH`          | `app.db`                      | SQLite file path                                                         |
+| `LOG_LEVEL`        | `info`                        | `trace` to `error`, plus `module=level` pairs ([logging.md](logging.md)) |
+| `LOG_FORMAT`       | `pretty` (dev), `json` (prod) | `pretty`, `text`, `json`                                                 |
+| `LOG_SOURCE`       | `true` (dev), `false` (prod)  | add file:line to log lines                                               |
+| `SHUTDOWN_TIMEOUT` | `10s`                         | time running work gets to finish on shutdown                             |
 
 ## Using it
 
