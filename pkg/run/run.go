@@ -1,9 +1,9 @@
-// Package run starts the app's long-running parts together and stops them
-// together: on SIGINT/SIGTERM, or as soon as one of them stops.
+// Package run starts the app's long-running parts in order and stops them in
+// reverse order: on SIGINT/SIGTERM, or as soon as one of them stops.
 //
 //	err := run.Run(ctx, run.Options{ShutdownTimeout: 10 * time.Second, Logger: logger},
-//		run.Component{Name: "http", Run: run.HTTPServer(srv, 10*time.Second)},
-//		run.Component{Name: "jobs", Run: workers.Run},
+//		run.Component{Name: "events", Run: bus.Run},     // stopped last
+//		run.Component{Name: "http", Run: run.HTTPServer(srv)}, // stopped first
 //	)
 package run
 
@@ -14,21 +14,22 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 )
 
 // Component is one long-running part. Run must block until ctx is cancelled,
-// then clean up and return. Returning earlier, with or without an error,
-// stops the whole app.
+// then clean up by Deadline(ctx) and return. Returning earlier, with or
+// without an error, stops the whole app.
 type Component struct {
 	Name string
 	Run  func(ctx context.Context) error
 }
 
 type Options struct {
-	// ShutdownTimeout is how long components get to return after shutdown
-	// starts. After that Run gives up on them and returns an error.
+	// ShutdownTimeout is how long all components together get to stop after
+	// shutdown starts. After that Run gives up on them and returns an error.
 	ShutdownTimeout time.Duration
 	Logger          *slog.Logger
 }
@@ -38,11 +39,13 @@ type result struct {
 	err  error
 }
 
-// Run starts every component and blocks until all have returned or the
-// shutdown timeout has passed. It returns the errors of components that
-// failed, joined; a clean shutdown returns nil.
+// Run starts the components in order and blocks until shutdown. Shutdown
+// starts on SIGINT/SIGTERM or when any component returns; components are then
+// stopped one at a time in reverse order (the last started stops first), each
+// one waited for before the next is cancelled, all within ShutdownTimeout.
 //
-// After the first SIGINT/SIGTERM, signals go back to their default, so a
+// It returns the errors of components that failed, joined; a clean shutdown
+// returns nil. After the first signal, signals go back to their default, so a
 // second Ctrl-C kills the process at once.
 func Run(ctx context.Context, opts Options, components ...Component) error {
 	log := opts.Logger
@@ -50,62 +53,124 @@ func Run(ctx context.Context, opts Options, components ...Component) error {
 		log = slog.Default()
 	}
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
 	sigCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
 
-	done := make(chan result, len(components))
-	for _, c := range components {
+	dl := &deadline{}
+	base := context.WithValue(ctx, deadlineKey{}, dl)
+
+	cancels := make([]context.CancelFunc, len(components))
+	errs := make([]error, len(components))
+	finished := make([]bool, len(components))
+	stopped := make(chan int, len(components))
+
+	defer func() {
+		for _, cancel := range cancels {
+			cancel()
+		}
+	}()
+
+	for i, c := range components {
+		cctx, cancel := context.WithCancel(base)
+		cancels[i] = cancel
+
 		go func() {
-			done <- result{name: c.Name, err: safeRun(ctx, c)}
+			errs[i] = safeRun(cctx, c)
+			stopped <- i
 		}()
 
 		log.Info("started", "component", c.Name)
 	}
 
-	var errs []error
+	var failed []error
 
-	collect := func(r result) {
-		if r.err != nil && !errors.Is(r.err, context.Canceled) {
-			log.Error("stopped", "component", r.name, "error", r.err)
-			errs = append(errs, fmt.Errorf("%s: %w", r.name, r.err))
+	collect := func(i int) {
+		finished[i] = true
+		name, err := components[i].Name, errs[i]
+
+		if err != nil && !errors.Is(err, context.Canceled) {
+			log.Error("stopped", "component", name, "error", err)
+			failed = append(failed, fmt.Errorf("%s: %w", name, err))
 
 			return
 		}
 
-		log.Info("stopped", "component", r.name)
+		log.Info("stopped", "component", name)
 	}
-
-	remaining := len(components)
 
 	select {
 	case <-sigCtx.Done():
 		log.Info("shutting down", "reason", "signal")
-	case r := <-done:
-		remaining--
-		collect(r)
-		log.Info("shutting down", "reason", "component stopped", "component", r.name)
+	case i := <-stopped:
+		collect(i)
+		log.Info("shutting down", "reason", "component stopped", "component", components[i].Name)
 	}
 
 	stopSignals()
-	cancel()
 
-	timeout := time.After(opts.ShutdownTimeout)
+	// Components aim for 90% of the timeout; the rest is slack before Run
+	// gives up on them.
+	dl.set(time.Now().Add(opts.ShutdownTimeout * 9 / 10))
 
-	for ; remaining > 0; remaining-- {
-		select {
-		case r := <-done:
-			collect(r)
-		case <-timeout:
-			log.Error("shutdown timed out", "still_running", remaining)
+	timeout := time.NewTimer(opts.ShutdownTimeout)
+	defer timeout.Stop()
 
-			return errors.Join(append(errs, fmt.Errorf("shutdown timed out with %d components running", remaining))...)
+	for i := len(components) - 1; i >= 0; i-- {
+		if finished[i] {
+			continue
+		}
+
+		log.Debug("stopping", "component", components[i].Name)
+		cancels[i]()
+
+		for !finished[i] {
+			select {
+			case j := <-stopped:
+				collect(j)
+			case <-timeout.C:
+				var running []string
+				for j, done := range finished {
+					if !done {
+						running = append(running, components[j].Name)
+					}
+				}
+
+				log.Error("shutdown timed out", "still_running", running)
+
+				return errors.Join(append(failed, fmt.Errorf("shutdown timed out: %v still running", running))...)
+			}
 		}
 	}
 
-	return errors.Join(errs...)
+	return errors.Join(failed...)
+}
+
+type deadlineKey struct{}
+
+type deadline struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (d *deadline) set(t time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.t = t
+}
+
+// Deadline tells a component, once its context is cancelled, by when it must
+// have finished stopping. ok is false before shutdown starts or outside Run.
+func Deadline(ctx context.Context) (t time.Time, ok bool) {
+	d, _ := ctx.Value(deadlineKey{}).(*deadline)
+	if d == nil {
+		return time.Time{}, false
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return d.t, !d.t.IsZero()
 }
 
 // safeRun turns a panic in a component into an error, so it shuts the app

@@ -8,9 +8,9 @@ import (
 )
 
 // HTTPServer runs srv as a Component. On shutdown it stops accepting
-// connections and waits up to timeout for requests in flight; connections
-// still open after that (long-lived SSE streams) are closed.
-func HTTPServer(srv *http.Server, timeout time.Duration) func(ctx context.Context) error {
+// connections and waits for requests in flight until Deadline(ctx);
+// connections still open after that (long-lived SSE streams) are closed.
+func HTTPServer(srv *http.Server) func(ctx context.Context) error {
 	return func(ctx context.Context) error {
 		errc := make(chan error, 1)
 		go func() {
@@ -23,7 +23,7 @@ func HTTPServer(srv *http.Server, timeout time.Duration) func(ctx context.Contex
 		case <-ctx.Done():
 		}
 
-		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		sctx, cancel := shutdownContext(ctx)
 		defer cancel()
 
 		if err := srv.Shutdown(sctx); err != nil {
@@ -40,4 +40,16 @@ func HTTPServer(srv *http.Server, timeout time.Duration) func(ctx context.Contex
 
 		return nil
 	}
+}
+
+// shutdownContext is a context for cleaning up after ctx was cancelled: it
+// keeps ctx's values and ends at Deadline(ctx), or after 10s outside Run.
+func shutdownContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	base := context.WithoutCancel(ctx)
+
+	if t, ok := Deadline(ctx); ok {
+		return context.WithDeadline(base, t)
+	}
+
+	return context.WithTimeout(base, 10*time.Second)
 }

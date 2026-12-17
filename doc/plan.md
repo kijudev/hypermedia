@@ -84,27 +84,6 @@ Scope: core only. Not yet: password reset, email verification, login throttling.
 
 ## Supporting parts (decided)
 
-### pkg/events
-
-In-memory, asynchronous, typed by Go type.
-
-```go
-type UserRegistered struct{ UserID, Email string }
-
-events.Subscribe(bus, func(ctx context.Context, e auth.UserRegistered) error {
-	return jobs.Enqueue(ctx, q, mail.Welcome{To: e.Email})
-})
-
-events.Publish(ctx, bus, auth.UserRegistered{UserID: u.ID, Email: u.Email})
-```
-
-- Each subscriber has its own goroutine and buffered queue; events reach it in publish order.
-- Full queue: `Publish` blocks until there's room or its context is cancelled. Nothing is dropped silently.
-- Handlers get a context detached from the publisher's (values kept, cancellation not).
-- Errors and panics: logged with event type and subscriber, panic recovered, subscriber continues.
-- Shutdown: stop accepting, drain queues until the shutdown deadline, log what's left as lost.
-- Events are lost on a crash by design: anything that must happen is enqueued as a job by the handler.
-
 ### pkg/jobs
 
 Durable queue in SQLite, at-least-once delivery (handlers must be safe to run twice).
@@ -150,7 +129,7 @@ jobs.Every(q, time.Hour, auth.SweepSessions{})     // recurring
 1. ~~`pkg/clock`, `pkg/secure` (tokens + IDs)~~ done
 2. ~~`pkg/dbtx`, `pkg/sqlite`, `pkg/migrate`~~ done
 3. ~~Logging, `pkg/run`; `cmd/web` gets graceful shutdown~~ done
-4. `pkg/events`
+4. ~~`pkg/events`~~ done
 5. `pkg/jobs` (with cleanup job)
 6. `pkg/mail` (console)
 7. `pkg/password`

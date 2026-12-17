@@ -10,6 +10,7 @@ import (
 	"github.com/starfederation/datastar-go/datastar"
 
 	"hypermedia/internal/config"
+	"hypermedia/pkg/events"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/migrate"
 	"hypermedia/pkg/run"
@@ -55,6 +56,10 @@ func start() error {
 		return err
 	}
 
+	bus := events.New(events.Options{Logger: logging.Module(logger, "events")})
+
+	// Modules subscribe to the bus here, before run.Run starts it.
+
 	srv := &http.Server{
 		Addr:              cfg.ServerAddr,
 		Handler:           routes(db),
@@ -65,10 +70,11 @@ func start() error {
 
 	logger.Info("listening", "addr", cfg.ServerAddr, "mode", cfg.AppMode)
 
-	// The server gets most of the shutdown time, so run.Run doesn't give up on
-	// it while it is still closing connections.
+	// Started in this order, stopped in reverse: whatever depends on another
+	// component comes after it.
 	return run.Run(ctx, run.Options{ShutdownTimeout: cfg.ShutdownTimeout, Logger: logging.Module(logger, "run")},
-		run.Component{Name: "http", Run: run.HTTPServer(srv, cfg.ShutdownTimeout*8/10)},
+		run.Component{Name: "events", Run: bus.Run},
+		run.Component{Name: "http", Run: run.HTTPServer(srv)},
 	)
 }
 
