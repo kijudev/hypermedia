@@ -44,40 +44,6 @@ func (k Kind) String() string {
 	return fmt.Sprintf("kind(%d)", k)
 }
 
-// FieldError is a problem with one input, as a code plus parameters so the
-// text can be produced (and translated) where it is rendered.
-type FieldError struct {
-	Field  string
-	Code   string
-	Params map[string]any
-}
-
-// Field builds a FieldError; params are key/value pairs, like slog:
-//
-//	apperr.Field("name", "min_len", "min", 3)
-func Field(field, code string, params ...any) FieldError {
-	fe := FieldError{Field: field, Code: code}
-	if len(params) == 0 {
-		return fe
-	}
-
-	if len(params)%2 != 0 {
-		panic("apperr.Field: params must be key/value pairs")
-	}
-
-	fe.Params = make(map[string]any, len(params)/2)
-	for i := 0; i < len(params); i += 2 {
-		key, ok := params[i].(string)
-		if !ok {
-			panic("apperr.Field: param keys must be strings")
-		}
-
-		fe.Params[key] = params[i+1]
-	}
-
-	return fe
-}
-
 type Error struct {
 	Kind    Kind
 	Message string       // safe to show the user; may be empty

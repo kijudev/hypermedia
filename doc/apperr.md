@@ -46,9 +46,11 @@ if errors.Is(err, sql.ErrNoRows) {
 return fmt.Errorf("posts.publish: %w", err)
 ```
 
-## Validation errors
+## Field errors
 
-Field problems are a code plus key/value params (like `slog`), so text is produced, and later translated, where it is rendered:
+Field problems are a code plus key/value params (like `slog`), so text is produced, and later translated, where it is rendered. `Field` is a dot path for nested input: `address.city`, `items.0.name`.
+
+For forms, use [validate](validate.md). By hand:
 
 ```go
 return apperr.Invalid("Start date must be before end date.",
@@ -57,9 +59,20 @@ return apperr.Invalid("Start date must be before end date.",
 )
 ```
 
+Or collect them with `apperr.Fields` (what `validate` uses underneath):
+
+```go
+var fs apperr.Fields
+fs.Add("email", "required")
+fs.Has("email")              // true
+return fs.Err("Fix the form.") // nil when empty, else Invalid
+```
+
 `Message` holds problems with the input as a whole; `Fields` holds problems with single inputs. A rule spanning several inputs can add a `Field` for each.
 
-Rendering convention: field errors next to their inputs, `Message` at the top of the form, toasts for other outcomes.
+## JSON
+
+`FieldError` marshals as `{"field": "items.0.name", "code": "min_len", "params": {"min": 3}}` (`params` omitted when empty). There is no built-in text: whoever renders the error (a template, or the client) picks the wording. Translation will be its own package later. Never put user input in params.
 
 ## Inspecting errors
 

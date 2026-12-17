@@ -1,11 +1,14 @@
 // Package config reads typed settings from the environment and .env files.
 //
 // Lookups never stop at the first problem: every missing or invalid value
-// is recorded, and Err reports them all at once as an *apperr.Error of
-// KindInvalid (see errors.go for the codes).
+// is recorded as "KEY: <error>" (see errors.go), and Err reports them all at
+// once, wrapped in an apperr.Internal: a broken config is the operator's
+// problem, never a user's.
 package config
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strconv"
@@ -18,7 +21,7 @@ import (
 // Env looks up settings and collects errors along the way.
 type Env struct {
 	lookup func(key string) (string, bool)
-	fields []apperr.FieldError
+	errs   []error
 }
 
 // New creates an Env backed by an arbitrary lookup, e.g. a map in tests.
@@ -62,17 +65,17 @@ func FromOS(files ...string) (*Env, error) {
 	}), nil
 }
 
-// Err returns every recorded problem as one *apperr.Error, or nil.
+// Err returns nil, or an apperr.Internal wrapping every recorded problem.
 func (e *Env) Err() error {
-	if len(e.fields) == 0 {
+	if len(e.errs) == 0 {
 		return nil
 	}
 
-	return newError(e.fields)
+	return apperr.Internal("invalid configuration").Wrap(errors.Join(e.errs...))
 }
 
 func (e *Env) fail(key string, err error) {
-	e.fields = append(e.fields, fieldError(key, err))
+	e.errs = append(e.errs, fmt.Errorf("%s: %w", key, err))
 }
 
 // get returns the trimmed value; empty counts as unset.
@@ -84,9 +87,12 @@ func (e *Env) get(key string) (string, bool) {
 }
 
 // Parse is the building block for typed lookups: it returns def when key is
-// unset, and records an error (returning def) when parse fails. parse
-// reports problems with Fail; any other error becomes CodeInvalid.
-func Parse[T any](e *Env, key string, def T, parse func(string) (T, error)) T {
+// unset, and records fail (returning def) when parse fails. The parser's own
+// error is dropped, as it may echo the value, which may be a secret, so
+// standard parsers can be passed directly:
+//
+//	config.Parse(env, "BASE_URL", def, config.ErrURL, url.ParseRequestURI)
+func Parse[T any](e *Env, key string, def T, fail error, parse func(string) (T, error)) T {
 	raw, ok := e.get(key)
 	if !ok {
 		return def
@@ -94,7 +100,7 @@ func Parse[T any](e *Env, key string, def T, parse func(string) (T, error)) T {
 
 	v, err := parse(raw)
 	if err != nil {
-		e.fail(key, err)
+		e.fail(key, fail)
 
 		return def
 	}
@@ -102,74 +108,60 @@ func Parse[T any](e *Env, key string, def T, parse func(string) (T, error)) T {
 	return v
 }
 
-// Must is like Parse, but records CodeRequired when key is unset.
-func Must[T any](e *Env, key string, parse func(string) (T, error)) T {
+// Must is like Parse, but records ErrRequired when key is unset.
+func Must[T any](e *Env, key string, fail error, parse func(string) (T, error)) T {
 	var zero T
 	if _, ok := e.get(key); !ok {
-		e.fail(key, Fail(CodeRequired))
+		e.fail(key, ErrRequired)
 
 		return zero
 	}
 
-	return Parse(e, key, zero, parse)
+	return Parse(e, key, zero, fail, parse)
 }
 
 // OneOf accepts only the listed values.
 func OneOf[T ~string](e *Env, key string, def T, allowed ...T) T {
-	return Parse(e, key, def, func(s string) (T, error) {
-		if v := T(s); slices.Contains(allowed, v) {
-			return v, nil
-		}
+	raw, ok := e.get(key)
+	if !ok {
+		return def
+	}
 
-		return def, Fail(CodeOneOf, "allowed", allowed)
-	})
+	if v := T(raw); slices.Contains(allowed, v) {
+		return v
+	}
+
+	e.fail(key, fmt.Errorf("%w %v", ErrOneOf, allowed))
+
+	return def
 }
 
 func (e *Env) String(key, def string) string {
-	return Parse(e, key, def, parseString)
+	raw, ok := e.get(key)
+	if !ok {
+		return def
+	}
+
+	return raw
 }
 
 func (e *Env) Required(key string) string {
-	return Must(e, key, parseString)
+	raw, ok := e.get(key)
+	if !ok {
+		e.fail(key, ErrRequired)
+	}
+
+	return raw
 }
 
 func (e *Env) Int(key string, def int) int {
-	return Parse(e, key, def, parseInt)
+	return Parse(e, key, def, ErrInt, strconv.Atoi)
 }
 
 func (e *Env) Bool(key string, def bool) bool {
-	return Parse(e, key, def, parseBool)
+	return Parse(e, key, def, ErrBool, strconv.ParseBool)
 }
 
 func (e *Env) Duration(key string, def time.Duration) time.Duration {
-	return Parse(e, key, def, parseDuration)
-}
-
-func parseString(s string) (string, error) { return s, nil }
-
-func parseInt(s string) (int, error) {
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, Fail(CodeInt)
-	}
-
-	return v, nil
-}
-
-func parseBool(s string) (bool, error) {
-	v, err := strconv.ParseBool(s)
-	if err != nil {
-		return false, Fail(CodeBool)
-	}
-
-	return v, nil
-}
-
-func parseDuration(s string) (time.Duration, error) {
-	v, err := time.ParseDuration(s)
-	if err != nil {
-		return 0, Fail(CodeDuration)
-	}
-
-	return v, nil
+	return Parse(e, key, def, ErrDuration, time.ParseDuration)
 }

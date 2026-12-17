@@ -27,7 +27,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Minimal dependencies: prefer a small piece of own code in `pkg/` over a library.
 - Explicit over magic: no reflection-driven config, no globals; pass dependencies down from `main`.
 - Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in the web layer.
-- Field errors are codes + params, not text, so they can be translated where rendered.
+- Validate input with `pkg/validate` (doc/validate.md); field names are dot paths (`items.0.name`). Field errors are codes + params (JSON-friendly), never text.
 - Messages for config and parse errors never include the value (it may be a secret).
 - Pure modern CSS, no Tailwind.
 - Writing: use "-", never em or en dashes.

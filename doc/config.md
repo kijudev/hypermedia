@@ -2,7 +2,7 @@
 
 Settings come from environment variables, with `.env` as a fallback. Two packages:
 
-- `pkg/config` - generic: `.env` parsing and typed lookups that collect errors as `apperr` field errors.
+- `pkg/config` - generic: `.env` parsing and typed lookups that collect errors.
 - `internal/config` - this app's `Config` struct and `Load()`.
 
 ## Files and precedence
@@ -31,13 +31,23 @@ if err != nil {
 }
 ```
 
-All problems are reported together, never just the first, as one `*apperr.Error` of `KindInvalid` (see [apperr.md](apperr.md)). Each bad variable is a `FieldError` whose `Field` is the variable name; `Message` lists them readably:
+All problems are reported together, never just the first. A broken config is the operator's problem, never a user's, so `Err()` returns an `apperr.Internal("invalid configuration")` wrapping every problem (see [apperr.md](apperr.md)):
 
 ```
-invalid: invalid configuration:
-  APP_MODE: must be one of [dev prod]
-  SESSION_SECRET: required but not set [APP_MODE:one_of, SESSION_SECRET:required]
+internal: invalid configuration: APP_MODE: must be one of [dev prod]
+SESSION_SECRET: is required
 ```
+
+Each problem is `"KEY: <error>"` around a sentinel from `pkg/config/errors.go`, so `errors.Is(err, config.ErrRequired)` works:
+
+| Error         | Text                                |
+| ------------- | ----------------------------------- |
+| `ErrRequired` | is required                         |
+| `ErrOneOf`    | must be one of [allowed values]     |
+| `ErrInt`      | must be an integer                  |
+| `ErrBool`     | must be true or false               |
+| `ErrDuration` | must be a duration like 5s or 1m30s |
+| `ErrURL`      | must be a valid URL                 |
 
 `.env` syntax errors stay plain errors (see below): they are about the file, not a setting.
 
@@ -67,38 +77,19 @@ cfg := Config{
 | `e.String/Int/Bool/Duration(key, def)` | typed value or `def` when unset                                             |
 | `e.Required(key)`                      | string that must be set                                                     |
 | `OneOf(e, key, def, allowed...)`       | value from a fixed set; works with named string types                       |
-| `Parse(e, key, def, fn)`               | any type: supply a `func(string) (T, error)`                                |
-| `Must(e, key, fn)`                     | like `Parse`, but required                                                  |
-| `e.Err()`                              | all problems as one `*apperr.Error` (`KindInvalid`), or nil                 |
-| `Fail(code, params...)`                | how a custom parser reports a problem                                       |
+| `Parse(e, key, def, fail, fn)`         | any type: `fn` is a `func(string) (T, error)`; `fail` is recorded on error  |
+| `Must(e, key, fail, fn)`               | like `Parse`, but required                                                  |
+| `e.Err()`                              | all problems wrapped in one `apperr.Internal`, or nil                       |
 
-## Errors
+## Custom types
 
-Codes and their English text live in one place, `pkg/config/errors.go`:
-
-| Code       | Params    | Text                                  |
-| ---------- | --------- | ------------------------------------- |
-| `required` |           | required but not set                  |
-| `int`      |           | must be an integer                    |
-| `bool`     |           | must be true or false                 |
-| `duration` |           | must be a duration like 5s or 1m30s   |
-| `one_of`   | `allowed` | must be one of {allowed}              |
-| `invalid`  |           | is invalid                            |
-
-A code without text reads as `is invalid (code)`. To give a new code text, add it to the constants and the `messages` map in `errors.go`.
-
-New types are one parse function that reports problems with `Fail`. Any other error becomes `invalid` and its text is dropped, since parsers like `url.Parse` echo the value, which may be a secret. For the same reason, never put the value in params.
+`Parse` takes the error to record and drops the parser's own error, since parsers like `url.Parse` echo the value, which may be a secret. So standard parsers can be passed directly:
 
 ```go
-baseURL := config.Parse(env, "BASE_URL", defaultURL, func(s string) (*url.URL, error) {
-	u, err := url.Parse(s)
-	if err != nil {
-		return nil, config.Fail("url")
-	}
-
-	return u, nil
-})
+baseURL := config.Parse(env, "BASE_URL", defaultURL, config.ErrURL, url.ParseRequestURI)
 ```
+
+For a new kind of problem, add a sentinel to `errors.go` (or pass your own `errors.New`). Its text must not include the value.
 
 ## .env syntax
 
