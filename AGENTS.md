@@ -35,7 +35,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Jobs (`pkg/jobs`) run at least once: handlers must be safe to repeat; job kinds are stable strings; enqueue with `WithTx` next to the business write (doc/jobs.md).
 - Validate input with `pkg/validate` (doc/validate.md); field names are dot paths (`items.0.name`). Field errors are codes + params (JSON-friendly), never text.
 - Messages for config and parse errors never include the value (it may be a secret).
-- Pure modern CSS, no Tailwind.
+- Pure modern CSS, no Tailwind: one stylesheet, `cmd/web/static/style.css`, in cascade layers (reset, base, components).
 - Writing: use "-", never em or en dashes.
 - No magic numbers: tunable values, sizes, timeouts and defaults are named constants in the package's `const.go` (defaults other packages need are exported as `Default*`); enum values stay next to their type.
 - Go style: leave a blank line after `if`/`for` blocks, before `defer` and before the final `return`.

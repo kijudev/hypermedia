@@ -1,0 +1,48 @@
+package main
+
+templ loginPage() {
+	@layout("Log in") {
+		<section class="card">
+			<h1>Log in</h1>
+			<form method="post" action="/login" data-on:submit="@post('/login', {contentType: 'form'})">
+				@formError()
+				@field("email", "Email", "email", "email")
+				@field("password", "Password", "password", "current-password")
+				<button type="submit">Log in</button>
+			</form>
+			<p>No account yet? <a href="/register">Register</a></p>
+		</section>
+	}
+}
+
+templ registerPage() {
+	@layout("Register") {
+		<section class="card">
+			<h1>Register</h1>
+			<form method="post" action="/register" data-on:submit="@post('/register', {contentType: 'form'})">
+				@formError()
+				@field("email", "Email", "email", "email")
+				@field("password", "Password", "password", "new-password")
+				<p class="hint">At least 8 characters. Long and unusual beats complex.</p>
+				<button type="submit">Create account</button>
+			</form>
+			<p>Already registered? <a href="/login">Log in</a></p>
+		</section>
+	}
+}
+
+// field is a labelled input with its error slot.
+templ field(name, label, inputType, autocomplete string) {
+	<div class="field">
+		<label for={ name }>{ label }</label>
+		<input
+			id={ name }
+			name={ name }
+			type={ inputType }
+			autocomplete={ autocomplete }
+			aria-describedby={ fieldErrorID(name) }
+			required
+		/>
+		@fieldError(name)
+	</div>
+}

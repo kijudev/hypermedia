@@ -89,3 +89,20 @@ Published after the change is committed. If publishing fails (the bus is shuttin
 `users`: `id` (`usr_...`), `email` (unique), `password_hash` (PHC string), `created_at`, `updated_at`.
 
 `sessions`: `id` (`ses_...`), `token_hash` (unique), `user_id` (cascade on user delete), `created_at`, `last_seen_at`, `expires_at`, `user_agent`, `ip`. Times are Unix seconds.
+
+## In the app
+
+`cmd/web` wires auth to HTTP:
+
+| File            | Has                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `session.go`    | the `__Host-session` cookie, `loadSession` middleware, `currentUser(ctx)`, `requestMeta`, `redirect` |
+| `auth.go`       | `GET`/`POST /login`, `GET`/`POST /register`, `POST /logout`                               |
+| `auth.templ`    | login and register pages, the `field` component (label, input, error slot)                |
+
+- **Cookie:** `__Host-session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, lives `SESSION_MAX_AGE`. The `__Host-` prefix stops subdomains from setting it. Browsers treat `http://localhost` as secure, so dev works without TLS.
+- **`loadSession`** runs last in the middleware chain: it authenticates the cookie and puts the user and session in the context. A cookie that no longer works is cleared and the request continues anonymous. Read it anywhere, templates included: `u, sess, ok := currentUser(ctx)`.
+- **Forms** post with Datastar (`data-on:submit="@post('/login', {contentType: 'form'})"`) and still work as plain HTML forms without JavaScript. Errors land in the error slots ([web.md](web.md#errors)); success sets the cookie and redirects home.
+- **Meta:** `IP` is `RemoteAddr` (the direct peer, a proxy if there is one); `UserAgent` from the header.
+- Logged-in users visiting `/login` or `/register` are sent home.
+

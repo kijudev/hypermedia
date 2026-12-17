@@ -2,14 +2,13 @@
 
 What is decided but not built yet. When a part is built, move its details to its own page in `doc/` and delete them here.
 
-## Auth web layer (decided)
+## Auth web layer
 
-`pkg/auth` is built ([auth.md](auth.md)); what's left is wiring it to HTTP:
+Cookie, current-user middleware, login, register and logout are built ([auth.md](auth.md#in-the-app)). Still to do:
 
-- Cookie `__Host-session`: HttpOnly, Secure, SameSite=Lax, Path=/; holds the token from `Register`/`Login`/`ChangePassword`.
-- Middleware calls `auth.Authenticate` and puts the current user and session into the request context.
-- `auth.Meta.IP` needs a decision on the client IP (behind a proxy, see [web.md](web.md)).
-- CSRF is already on (`http.CrossOriginProtection`).
+- Account page: change password, "my sessions" with revoke one / revoke others.
+- A guard for pages that need a logged-in user (redirect to `/login`).
+- Client IP behind a proxy: a trusted-proxy setting; `Meta.IP` is `RemoteAddr` for now.
 
 Scope stays core: no password reset, email verification or login throttling yet.
 
@@ -23,7 +22,7 @@ Scope stays core: no password reset, email verification or login throttling yet.
 6. ~~`pkg/mail` (console)~~ done ([mail.md](mail.md))
 7. ~~Passwords, in `pkg/secure`~~ done ([secure.md](secure.md))
 8. ~~`pkg/auth`: migrations, repository, service; session sweep as a recurring job~~ done ([auth.md](auth.md))
-9. Auth web layer: session cookie, current-user middleware, pages
+9. Auth web layer: ~~session cookie, current-user middleware, login/register~~ done; account page next
 
 ## Later
 

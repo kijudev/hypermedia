@@ -26,11 +26,13 @@ templ errorSlot(id, text string) {
 
 templ errorPage(status int, message, requestID string) {
 	@layout(strconv.Itoa(status) + " - hypermedia") {
-		<h1>{ strconv.Itoa(status) }</h1>
-		<p>{ message }</p>
-		if requestID != "" {
-			<p><small>Request ID: <code>{ requestID }</code></small></p>
-		}
-		<p><a href="/">Back to the start page</a></p>
+		<section class="card">
+			<h1>{ strconv.Itoa(status) }</h1>
+			<p>{ message }</p>
+			if requestID != "" {
+				<p class="hint">Request ID: <code>{ requestID }</code></p>
+			}
+			<p><a href="/">Back to the start page</a></p>
+		</section>
 	}
 }

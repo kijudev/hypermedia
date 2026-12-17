@@ -2,25 +2,33 @@ package main
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/starfederation/datastar-go/datastar"
 
 	"hypermedia/pkg/apperr"
+	"hypermedia/pkg/auth"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/sqlite"
 	"hypermedia/pkg/web"
 )
 
+//go:embed static
+var staticFiles embed.FS
+
 // routesDeps is what the handlers need.
 type routesDeps struct {
-	DB  *sqlite.DB
-	Log *slog.Logger
+	DB            *sqlite.DB
+	Auth          *auth.Service
+	SessionMaxAge time.Duration // session cookie lifetime
+	Log           *slog.Logger
 }
 
 // routes returns the app's HTTP handlers.
@@ -35,11 +43,16 @@ func routes(d routesDeps) http.Handler {
 		http.NewCrossOriginProtection().Handler, // CSRF: rejects cross-origin unsafe requests
 		web.SecureHeaders,
 		web.MaxBody(web.DefaultMaxBody),
+		loadSession(d.Auth, errs), // current user in the context
 	)
 
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		errs.render(w, r, apperr.NotFound("Page not found."))
 	})
+
+	router.Handle("/static/*", http.FileServerFS(staticFiles))
+
+	authHandlers{auth: d.Auth, errs: errs, maxAge: d.SessionMaxAge}.mount(router)
 
 	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		if err := index().Render(r.Context(), w); err != nil {

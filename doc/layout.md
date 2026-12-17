@@ -7,6 +7,10 @@ cmd/web/       the app, one flat package main:
   main.go      lists the services to run, in order; service interface, run (start, signals, shutdown)
   app.go       wiring: database, migrations, events, jobs; modules plug in at the bottom
   http.go      chi routes and the HTTP service
+  session.go   session cookie, current-user middleware
+  auth.go      login, register, logout handlers
+  errors.go    error renderer and field messages
+  static/      style.css (reset, base, components), embedded and served at /static/
   config.go    settings, grouped by area
   const.go     defaults and limits
   *.templ      views
