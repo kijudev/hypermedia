@@ -103,10 +103,10 @@ func NewService(opts Options) *Service {
 	}
 }
 
-// Register creates a user and logs them in, returning the session token.
-// Bad input and a taken email are apperr.Invalid (field "email" code
-// "taken"); the password must pass secure.CheckPassword.
-func (s *Service) Register(ctx context.Context, email, password string, meta Meta) (User, string, error) {
+// Register creates a user and logs them in. Bad input and a taken email are
+// apperr.Invalid (field "email" code "taken"); the password must pass
+// secure.CheckPassword.
+func (s *Service) Register(ctx context.Context, email, password string, meta Meta) (SignedIn, error) {
 	email = normalizeEmail(email)
 
 	v := validate.New()
@@ -114,7 +114,7 @@ func (s *Service) Register(ctx context.Context, email, password string, meta Met
 	checkPassword(v, "password", password, email)
 
 	if err := v.Err(msgFixFields); err != nil {
-		return User{}, "", err
+		return SignedIn{}, err
 	}
 
 	// Hash before the transaction: it is slow and SQLite has one writer.
@@ -122,7 +122,7 @@ func (s *Service) Register(ctx context.Context, email, password string, meta Met
 	now := s.clock.Now()
 	u := User{ID: secure.GenerateID(userPrefix), Email: email, CreatedAt: now, UpdatedAt: now}
 
-	var token string
+	var in SignedIn
 
 	err := s.opts.DB.Tx(ctx, func(tx dbtx.DBTX) error {
 		repo := s.repo.WithTx(tx)
@@ -141,24 +141,23 @@ func (s *Service) Register(ctx context.Context, email, password string, meta Met
 			return err
 		}
 
-		t, err := s.startSession(ctx, repo, u.ID, meta, now)
-		token = t
+		in, err = s.startSession(ctx, repo, u, meta, now)
 
 		return err
 	})
 	if err != nil {
-		return User{}, "", err
+		return SignedIn{}, err
 	}
 
 	s.log.InfoContext(ctx, "user registered", "user", u.ID)
 	s.publish(ctx, UserRegistered{UserID: u.ID, Email: u.Email})
 
-	return u, token, nil
+	return in, nil
 }
 
-// Login checks the email and password and starts a session, returning its
-// token. A hash made with outdated parameters is replaced on the way.
-func (s *Service) Login(ctx context.Context, email, password string, meta Meta) (User, string, error) {
+// Login checks the email and password and starts a session. A hash made
+// with outdated parameters is replaced on the way.
+func (s *Service) Login(ctx context.Context, email, password string, meta Meta) (SignedIn, error) {
 	email = normalizeEmail(email)
 
 	v := validate.New()
@@ -166,7 +165,7 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Meta) 
 	v.String("password", password).Required()
 
 	if err := v.Err(msgFixFields); err != nil {
-		return User{}, "", err
+		return SignedIn{}, err
 	}
 
 	u, hash, err := s.repo.UserByEmail(ctx, email)
@@ -174,22 +173,22 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Meta) 
 		_, _, _ = s.opts.Passwords.Verify(password, s.dummyHash)
 		s.log.InfoContext(ctx, "login failed", "reason", "unknown email")
 
-		return User{}, "", errInvalidLogin
+		return SignedIn{}, errInvalidLogin
 	}
 
 	if err != nil {
-		return User{}, "", err
+		return SignedIn{}, err
 	}
 
 	ok, rehash, err := s.opts.Passwords.Verify(password, hash)
 	if err != nil {
-		return User{}, "", err
+		return SignedIn{}, err
 	}
 
 	if !ok {
 		s.log.InfoContext(ctx, "login failed", "reason", "wrong password", "user", u.ID)
 
-		return User{}, "", errInvalidLogin
+		return SignedIn{}, errInvalidLogin
 	}
 
 	var newHash string
@@ -199,7 +198,7 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Meta) 
 
 	now := s.clock.Now()
 
-	var token string
+	var in SignedIn
 
 	err = s.opts.DB.Tx(ctx, func(tx dbtx.DBTX) error {
 		repo := s.repo.WithTx(tx)
@@ -210,18 +209,18 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Meta) 
 			}
 		}
 
-		t, err := s.startSession(ctx, repo, u.ID, meta, now)
-		token = t
+		var err error
+		in, err = s.startSession(ctx, repo, u, meta, now)
 
 		return err
 	})
 	if err != nil {
-		return User{}, "", err
+		return SignedIn{}, err
 	}
 
 	s.log.InfoContext(ctx, "logged in", "user", u.ID, "rehashed", rehash)
 
-	return u, token, nil
+	return in, nil
 }
 
 // Authenticate returns the user and session for a session token. A missing,
@@ -282,17 +281,17 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 }
 
 // ChangePassword sets a new password after checking the current one, ends
-// every session of the user and starts a new one in place of sess,
-// returning its token. A wrong current password is apperr.Invalid (field
-// "current_password" code "incorrect").
-func (s *Service) ChangePassword(ctx context.Context, sess Session, current, next string) (string, error) {
+// every session of the user and starts a new one in place of sess. A wrong
+// current password is apperr.Invalid (field "current_password" code
+// "incorrect").
+func (s *Service) ChangePassword(ctx context.Context, sess Session, current, next string) (SignedIn, error) {
 	u, hash, err := s.repo.UserByID(ctx, sess.UserID)
 	if errors.Is(err, ErrNotFound) {
-		return "", errNoSession
+		return SignedIn{}, errNoSession
 	}
 
 	if err != nil {
-		return "", err
+		return SignedIn{}, err
 	}
 
 	v := validate.New()
@@ -300,22 +299,22 @@ func (s *Service) ChangePassword(ctx context.Context, sess Session, current, nex
 	checkPassword(v, "new_password", next, u.Email)
 
 	if err := v.Err(msgFixFields); err != nil {
-		return "", err
+		return SignedIn{}, err
 	}
 
 	ok, _, err := s.opts.Passwords.Verify(current, hash)
 	if err != nil {
-		return "", err
+		return SignedIn{}, err
 	}
 
 	if !ok {
-		return "", apperr.Invalid(msgFixFields, apperr.Field("current_password", "incorrect"))
+		return SignedIn{}, apperr.Invalid(msgFixFields, apperr.Field("current_password", "incorrect"))
 	}
 
 	newHash := s.opts.Passwords.Hash(next)
 	now := s.clock.Now()
 
-	var token string
+	var in SignedIn
 
 	err = s.opts.DB.Tx(ctx, func(tx dbtx.DBTX) error {
 		repo := s.repo.WithTx(tx)
@@ -328,19 +327,19 @@ func (s *Service) ChangePassword(ctx context.Context, sess Session, current, nex
 			return err
 		}
 
-		t, err := s.startSession(ctx, repo, u.ID, sess.Meta, now)
-		token = t
+		var err error
+		in, err = s.startSession(ctx, repo, u, sess.Meta, now)
 
 		return err
 	})
 	if err != nil {
-		return "", err
+		return SignedIn{}, err
 	}
 
 	s.log.InfoContext(ctx, "password changed", "user", u.ID)
 	s.publish(ctx, PasswordChanged{UserID: u.ID})
 
-	return token, nil
+	return in, nil
 }
 
 // Sessions lists a user's sessions, most recently seen first, expired ones
@@ -403,9 +402,9 @@ func (s *Service) SweepSessions(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
-// startSession creates a session on repo (bound to a transaction), trims
-// the user's sessions to MaxSessions and returns the token.
-func (s *Service) startSession(ctx context.Context, repo Repository, userID string, meta Meta, now time.Time) (string, error) {
+// startSession creates a session for u on repo (bound to a transaction)
+// and trims the user's sessions to MaxSessions.
+func (s *Service) startSession(ctx context.Context, repo Repository, u User, meta Meta, now time.Time) (SignedIn, error) {
 	token := secure.GenerateToken()
 
 	if len(meta.UserAgent) > userAgentMaxLen {
@@ -414,7 +413,7 @@ func (s *Service) startSession(ctx context.Context, repo Repository, userID stri
 
 	sess := Session{
 		ID:         secure.GenerateID(sessionPrefix),
-		UserID:     userID,
+		UserID:     u.ID,
 		CreatedAt:  now,
 		LastSeenAt: now,
 		ExpiresAt:  now.Add(s.opts.MaxAge),
@@ -422,14 +421,14 @@ func (s *Service) startSession(ctx context.Context, repo Repository, userID stri
 	}
 
 	if err := repo.CreateSession(ctx, sess, secure.HashToken(token)); err != nil {
-		return "", err
+		return SignedIn{}, err
 	}
 
-	if err := repo.TrimSessions(ctx, userID, s.opts.MaxSessions); err != nil {
-		return "", err
+	if err := repo.TrimSessions(ctx, u.ID, s.opts.MaxSessions); err != nil {
+		return SignedIn{}, err
 	}
 
-	return token, nil
+	return SignedIn{User: u, Session: sess, Token: token}, nil
 }
 
 func (s *Service) expired(sess Session, now time.Time) bool {

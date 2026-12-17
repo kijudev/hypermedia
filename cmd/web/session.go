@@ -4,7 +4,6 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"time"
 
 	"github.com/starfederation/datastar-go/datastar"
 
@@ -18,12 +17,14 @@ import (
 // Browsers treat http://localhost as secure, so it works in dev too.
 const sessionCookie = "__Host-session"
 
-func setSessionCookie(w http.ResponseWriter, token string, maxAge time.Duration) {
+// setSessionCookie stores a new session's token in a cookie that expires
+// with the session. MaxAge is relative, so the client's clock doesn't matter.
+func setSessionCookie(w http.ResponseWriter, in auth.SignedIn) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
-		Value:    token,
+		Value:    in.Token,
 		Path:     "/",
-		MaxAge:   int(maxAge.Seconds()),
+		MaxAge:   int(in.Session.ExpiresAt.Sub(in.Session.CreatedAt).Seconds()),
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,

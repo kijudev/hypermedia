@@ -34,15 +34,17 @@ jobs.Every(q, time.Hour, auth.SweepSessions{})
 
 | Method                                        | Does                                                                              |
 | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `Register(ctx, email, pw, meta)`              | validates, creates the user, logs in -> `(User, token)`; publishes `UserRegistered` |
-| `Login(ctx, email, pw, meta)`                 | -> `(User, token)`; replaces a hash made with outdated Argon2 parameters          |
+| `Register(ctx, email, pw, meta)`              | validates, creates the user, logs in -> `SignedIn`; publishes `UserRegistered` |
+| `Login(ctx, email, pw, meta)`                 | -> `SignedIn`; replaces a hash made with outdated Argon2 parameters               |
 | `Authenticate(ctx, token)`                    | -> `(User, Session)` for a valid token; deletes an expired session                |
 | `Logout(ctx, token)`                          | ends that session; unknown tokens are fine                                        |
-| `ChangePassword(ctx, sess, current, new)`     | checks `current`, ends every session, starts a new one -> token; publishes `PasswordChanged` |
+| `ChangePassword(ctx, sess, current, new)`     | checks `current`, ends every session, starts a new one -> `SignedIn`; publishes `PasswordChanged` |
 | `Sessions(ctx, userID)`                       | live sessions, most recently seen first                                           |
 | `RevokeSession(ctx, userID, sessionID)`       | ends one; another user's or unknown is `NotFound`                                 |
 | `RevokeOtherSessions(ctx, userID, keepID)`    | ends all but the current one                                                      |
 | `SweepSessions(ctx)`                          | deletes expired sessions -> count                                                 |
+
+`SignedIn` is `{User, Session, Token}`: the token goes in the cookie, which expires with `Session.ExpiresAt`.
 
 `meta` is `auth.Meta{UserAgent, IP}`, shown in the sessions list. User agents longer than 512 bytes are cut.
 
@@ -100,8 +102,8 @@ Published after the change is committed. If publishing fails (the bus is shuttin
 | `auth.go`       | `GET`/`POST /login`, `GET`/`POST /register`, `POST /logout`                               |
 | `auth.templ`    | login and register pages, the `field` component (label, input, error slot)                |
 
-- **Cookie:** `__Host-session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, lives `SESSION_MAX_AGE`. The `__Host-` prefix stops subdomains from setting it. Browsers treat `http://localhost` as secure, so dev works without TLS.
-- **`loadSession`** runs last in the middleware chain: it authenticates the cookie and puts the user and session in the context. A cookie that no longer works is cleared and the request continues anonymous. Read it anywhere, templates included: `u, sess, ok := currentUser(ctx)`.
+- **Cookie:** `__Host-session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, expires with its session (`MaxAge` = `ExpiresAt - CreatedAt`, so the client clock doesn't matter). The `__Host-` prefix stops subdomains from setting it. Browsers treat `http://localhost` as secure, so dev works without TLS.
+- **`loadSession`** runs on page routes and the 404 handler, not on `/static/*` (no database lookups for assets): it authenticates the cookie and puts the user and session in the context. A cookie that no longer works is cleared and the request continues anonymous. Read it anywhere, templates included: `u, sess, ok := currentUser(ctx)`.
 - **Forms** post with Datastar (`data-on:submit="@post('/login', {contentType: 'form'})"`) and still work as plain HTML forms without JavaScript. Errors land in the error slots ([web.md](web.md#errors)); success sets the cookie and redirects home.
 - **Meta:** `IP` is `RemoteAddr` (the direct peer, a proxy if there is one); `UserAgent` from the header.
 - Logged-in users visiting `/login` or `/register` are sent home.

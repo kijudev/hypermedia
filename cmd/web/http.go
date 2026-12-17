@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/starfederation/datastar-go/datastar"
@@ -25,10 +24,9 @@ var staticFiles embed.FS
 
 // routesDeps is what the handlers need.
 type routesDeps struct {
-	DB            *sqlite.DB
-	Auth          *auth.Service
-	SessionMaxAge time.Duration // session cookie lifetime
-	Log           *slog.Logger
+	DB   *sqlite.DB
+	Auth *auth.Service
+	Log  *slog.Logger
 }
 
 // routes returns the app's HTTP handlers.
@@ -43,35 +41,43 @@ func routes(d routesDeps) http.Handler {
 		http.NewCrossOriginProtection().Handler, // CSRF: rejects cross-origin unsafe requests
 		web.SecureHeaders,
 		web.MaxBody(web.DefaultMaxBody),
-		loadSession(d.Auth, errs), // current user in the context
 	)
 
-	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
-		errs.render(w, r, apperr.NotFound("Page not found."))
-	})
-
+	// Static files need no session: skip its database lookups.
 	router.Handle("/static/*", http.FileServerFS(staticFiles))
 
-	authHandlers{auth: d.Auth, errs: errs, maxAge: d.SessionMaxAge}.mount(router)
+	// session puts the current user in the context, for pages and the
+	// layout they share.
+	session := loadSession(d.Auth, errs)
 
-	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		if err := index().Render(r.Context(), w); err != nil {
-			d.Log.ErrorContext(r.Context(), "render index", logging.Err(err))
-		}
-	})
+	router.NotFound(session(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		errs.render(w, r, apperr.NotFound("Page not found."))
+	})).ServeHTTP)
 
-	router.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
-		var version string
-		if err := d.DB.Read.QueryRowContext(r.Context(), "SELECT sqlite_version()").Scan(&version); err != nil {
-			errs.render(w, r, fmt.Errorf("hello: %w", err))
+	router.Group(func(router chi.Router) {
+		router.Use(session)
 
-			return
-		}
+		authHandlers{auth: d.Auth, errs: errs}.mount(router)
 
-		sse := datastar.NewSSE(w, r)
-		if err := sse.PatchElementTempl(hello(version)); err != nil {
-			d.Log.ErrorContext(r.Context(), "patch hello", logging.Err(err))
-		}
+		router.Get("/", func(w http.ResponseWriter, r *http.Request) {
+			if err := index().Render(r.Context(), w); err != nil {
+				d.Log.ErrorContext(r.Context(), "render index", logging.Err(err))
+			}
+		})
+
+		router.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
+			var version string
+			if err := d.DB.Read.QueryRowContext(r.Context(), "SELECT sqlite_version()").Scan(&version); err != nil {
+				errs.render(w, r, fmt.Errorf("hello: %w", err))
+
+				return
+			}
+
+			sse := datastar.NewSSE(w, r)
+			if err := sse.PatchElementTempl(hello(version)); err != nil {
+				d.Log.ErrorContext(r.Context(), "patch hello", logging.Err(err))
+			}
+		})
 	})
 
 	return router

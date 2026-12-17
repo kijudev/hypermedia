@@ -2,7 +2,6 @@ package main
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
@@ -13,9 +12,8 @@ import (
 
 // authHandlers are the login, register and logout routes.
 type authHandlers struct {
-	auth   *auth.Service
-	errs   errorRenderer
-	maxAge time.Duration // session cookie lifetime
+	auth *auth.Service
+	errs errorRenderer
 }
 
 func (h authHandlers) mount(router chi.Router) {
@@ -48,26 +46,26 @@ func (h authHandlers) guestPage(w http.ResponseWriter, r *http.Request, c templ.
 }
 
 func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
-	_, token, err := h.auth.Login(r.Context(), r.FormValue("email"), r.FormValue("password"), requestMeta(r))
+	in, err := h.auth.Login(r.Context(), r.FormValue("email"), r.FormValue("password"), requestMeta(r))
 	if err != nil {
 		h.errs.render(w, r, err)
 
 		return
 	}
 
-	setSessionCookie(w, token, h.maxAge)
+	setSessionCookie(w, in)
 	redirect(w, r, "/")
 }
 
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
-	_, token, err := h.auth.Register(r.Context(), r.FormValue("email"), r.FormValue("password"), requestMeta(r))
+	in, err := h.auth.Register(r.Context(), r.FormValue("email"), r.FormValue("password"), requestMeta(r))
 	if err != nil {
 		h.errs.render(w, r, err)
 
 		return
 	}
 
-	setSessionCookie(w, token, h.maxAge)
+	setSessionCookie(w, in)
 	redirect(w, r, "/")
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"hypermedia/pkg/auth"
 	"hypermedia/pkg/events"
@@ -21,8 +20,6 @@ type App struct {
 	Jobs *jobs.Queue
 	Auth *auth.Service
 	log  *slog.Logger
-
-	sessionMaxAge time.Duration // for the session cookie
 }
 
 func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) {
@@ -31,7 +28,7 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 		return nil, err
 	}
 
-	a := &App{DB: db, log: logger, sessionMaxAge: cfg.Auth.SessionMaxAge}
+	a := &App{DB: db, log: logger}
 
 	if err := a.migrate(ctx); err != nil {
 		_ = db.Close()
@@ -71,10 +68,9 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 // Handler returns the app's HTTP routes.
 func (a *App) Handler() http.Handler {
 	return routes(routesDeps{
-		DB:            a.DB,
-		Auth:          a.Auth,
-		SessionMaxAge: a.sessionMaxAge,
-		Log:           logging.Module(a.log, "web"),
+		DB:   a.DB,
+		Auth: a.Auth,
+		Log:  logging.Module(a.log, "web"),
 	})
 }
 

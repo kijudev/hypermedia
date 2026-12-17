@@ -7,8 +7,8 @@
 //		Publisher: bus,
 //	})
 //
-//	user, token, err := svc.Register(ctx, email, password, meta) // logs in too
-//	user, sess, err := svc.Authenticate(ctx, token)               // per request
+//	in, err := svc.Register(ctx, email, password, meta) // logs in too
+//	user, sess, err := svc.Authenticate(ctx, in.Token)  // per request
 //
 // The token goes in the user's cookie; the database keeps only its SHA-256.
 // Sessions end after IdleTimeout without use or MaxAge after login. Errors
@@ -46,6 +46,15 @@ type Session struct {
 	LastSeenAt time.Time // updated at most about once an hour
 	ExpiresAt  time.Time // absolute; idle expiry is LastSeenAt + IdleTimeout
 	Meta       Meta
+}
+
+// SignedIn is a session just started by Register, Login or ChangePassword.
+// Token goes in the user's cookie, which should expire with
+// Session.ExpiresAt; the database keeps only its hash.
+type SignedIn struct {
+	User    User
+	Session Session
+	Token   string
 }
 
 // Meta describes the client a session was created from, for the
