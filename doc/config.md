@@ -2,7 +2,7 @@
 
 Settings come from environment variables, with `.env` as a fallback. Two packages:
 
-- `pkg/config` - generic: `.env` parsing and typed lookups that collect errors.
+- `pkg/config` - generic: `.env` parsing and typed lookups that collect errors as `apperr` field errors.
 - `internal/config` - this app's `Config` struct and `Load()`.
 
 ## Files and precedence
@@ -14,11 +14,11 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 
 ## Variables
 
-| Variable   | Default  | Values           |
-| ---------- | -------- | ---------------- |
-| `APP_MODE` | `dev`    | `dev`, `prod`    |
-| `ADDR`     | `:8080`  | listen address   |
-| `DB_PATH`  | `app.db` | SQLite file path |
+| Variable      | Default  | Values           |
+| ------------- | -------- | ---------------- |
+| `APP_MODE`    | `dev`    | `dev`, `prod`    |
+| `SERVER_ADDR` | `:8080`  | listen address   |
+| `DB_PATH`     | `app.db` | SQLite file path |
 
 ## Using it
 
@@ -31,13 +31,15 @@ if err != nil {
 }
 ```
 
-All problems are reported together, never just the first:
+All problems are reported together, never just the first, as one `*apperr.Error` of `KindInvalid` (see [apperr.md](apperr.md)). Each bad variable is a `FieldError` whose `Field` is the variable name; `Message` lists them readably:
 
 ```
-config:
-APP_MODE: must be one of [dev prod]
-SESSION_SECRET: required but not set
+invalid: invalid configuration:
+  APP_MODE: must be one of [dev prod]
+  SESSION_SECRET: required but not set [APP_MODE:one_of, SESSION_SECRET:required]
 ```
+
+`.env` syntax errors stay plain errors (see below): they are about the file, not a setting.
 
 ## Adding a setting
 
@@ -47,12 +49,12 @@ SESSION_SECRET: required but not set
 
 ```go
 cfg := Config{
-	Addr:    env.String("ADDR", ":8080"),
-	Workers: env.Int("WORKERS", 4),
-	Debug:   env.Bool("DEBUG", false),
-	Timeout: env.Duration("TIMEOUT", 5*time.Second),
-	Secret:  env.Required("SESSION_SECRET"),
-	Mode:    config.OneOf(env, "APP_MODE", Dev, Dev, Prod),
+	ServerAddr: env.String("SERVER_ADDR", ":8080"),
+	Workers:    env.Int("WORKERS", 4),
+	Debug:      env.Bool("DEBUG", false),
+	Timeout:    env.Duration("TIMEOUT", 5*time.Second),
+	Secret:     env.Required("SESSION_SECRET"),
+	AppMode:    config.OneOf(env, "APP_MODE", AppModeDev, AppModeDev, AppModeProd),
 }
 ```
 
@@ -67,15 +69,31 @@ cfg := Config{
 | `OneOf(e, key, def, allowed...)`       | value from a fixed set; works with named string types                       |
 | `Parse(e, key, def, fn)`               | any type: supply a `func(string) (T, error)`                                |
 | `Must(e, key, fn)`                     | like `Parse`, but required                                                  |
-| `e.Err()`                              | all recorded problems joined, or nil                                        |
+| `e.Err()`                              | all problems as one `*apperr.Error` (`KindInvalid`), or nil                 |
+| `Fail(code, params...)`                | how a custom parser reports a problem                                       |
 
-New types are one parse function. Its error must not include the value, which may be a secret, so wrap parsers like `url.Parse` that echo their input:
+## Errors
+
+Codes and their English text live in one place, `pkg/config/errors.go`:
+
+| Code       | Params    | Text                                  |
+| ---------- | --------- | ------------------------------------- |
+| `required` |           | required but not set                  |
+| `int`      |           | must be an integer                    |
+| `bool`     |           | must be true or false                 |
+| `duration` |           | must be a duration like 5s or 1m30s   |
+| `one_of`   | `allowed` | must be one of {allowed}              |
+| `invalid`  |           | is invalid                            |
+
+A code without text reads as `is invalid (code)`. To give a new code text, add it to the constants and the `messages` map in `errors.go`.
+
+New types are one parse function that reports problems with `Fail`. Any other error becomes `invalid` and its text is dropped, since parsers like `url.Parse` echo the value, which may be a secret. For the same reason, never put the value in params.
 
 ```go
 baseURL := config.Parse(env, "BASE_URL", defaultURL, func(s string) (*url.URL, error) {
 	u, err := url.Parse(s)
 	if err != nil {
-		return nil, errors.New("must be a valid URL")
+		return nil, config.Fail("url")
 	}
 
 	return u, nil

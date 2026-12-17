@@ -2,8 +2,6 @@
 package config
 
 import (
-	"fmt"
-
 	"hypermedia/pkg/config"
 )
 
@@ -33,7 +31,7 @@ func Load() (Config, error) {
 	}
 
 	if err := env.Err(); err != nil {
-		return Config{}, fmt.Errorf("config:\n%w", err)
+		return Config{}, err
 	}
 
 	return cfg, nil
