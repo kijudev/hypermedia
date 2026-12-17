@@ -16,7 +16,8 @@ Rule of thumb: `pkg/` never imports `internal/`. If something in `pkg/` needs ap
 
 - `nix develop` (or direnv with `.envrc`) gives Go, gopls, gotools, just and sqlite.
 - templ is pinned in `go.mod` as a tool and runs as `go tool templ`, so the generator always matches the library.
-- SQLite uses `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`).
+- SQLite uses `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`); `-race` needs cgo, so it is not available in the dev shell.
+- Migrations use goose as a library (no CLI needed); see [migrate.md](migrate.md).
 - Datastar's client loads from the jsDelivr CDN in `cmd/web/index.templ`.
 - Flakes only see files tracked by git: `git add` new files.
 

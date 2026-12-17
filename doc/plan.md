@@ -6,19 +6,6 @@ What is decided but not built yet. When a part is built, move its details to its
 
 Each piece is its own package. The web layer (cookies, middleware, CSRF) comes later.
 
-### pkg/sqlite
-
-- `sqlite.Open(path)` -> `*DB{Write, Read *sql.DB}` on one file.
-- Writer: one connection, `BEGIN IMMEDIATE` transactions, so writes queue up instead of failing with "database is locked".
-- Reader: a pool of connections.
-- Pragmas: `journal_mode=WAL`, `busy_timeout`, `foreign_keys=ON`, `synchronous=NORMAL`.
-
-### pkg/migrate
-
-- Thin wrapper over goose's Provider API.
-- Each module embeds its own `migrations/*.sql` and gets its own version table (`goose_auth`, ...).
-- `migrate.Up(ctx, db, migrate.Module{Name: "auth", FS: auth.Migrations}, ...)` runs at startup, on the writer.
-
 ### pkg/password
 
 - `Hasher` interface: `Hash(pw)`, `Verify(pw, hash) (ok, needsRehash bool, err error)`.
@@ -165,55 +152,6 @@ jobs.Every(q, time.Hour, auth.SweepSessions{})     // recurring
 - Console mailer for dev (logs the message); SMTP later.
 - Sending goes through a job, never inline in a request.
 
-### pkg/dbtx
-
-Lets services run several repositories in one transaction while repositories stay unaware of it.
-
-```go
-// Satisfied by *sql.DB and *sql.Tx.
-type DBTX interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
-// Runs fn in a transaction: rollback on error or panic, commit otherwise.
-type Transactor interface {
-	Tx(ctx context.Context, fn func(tx DBTX) error) error
-}
-
-// Conn is what a repository embeds: reads go to Read, writes to Write.
-// WithTx points both at the transaction.
-type Conn struct{ Read, Write DBTX }
-func (c Conn) WithTx(tx DBTX) Conn
-```
-
-Usage:
-
-```go
-// repository
-func (r *SQLiteRepo) WithTx(tx dbtx.DBTX) Repository { return &SQLiteRepo{conn: r.conn.WithTx(tx)} }
-
-// service
-err := s.db.Tx(ctx, func(tx dbtx.DBTX) error {
-	users := s.users.WithTx(tx)
-	q := s.jobs.WithTx(tx)
-
-	if err := users.Create(ctx, u); err != nil {
-		return err
-	}
-
-	return q.Enqueue(ctx, mail.Welcome{To: u.Email})
-})
-
-// outside a transaction the repository picks the reader or writer itself
-u, err := s.users.ByEmail(ctx, email)
-```
-
-- `pkg/sqlite`'s `DB` implements `Transactor` on the writer (`BEGIN IMMEDIATE`) and gives repositories a `dbtx.Conn{Read, Write}`.
-- No nested transactions: a service method that opens `Tx` must not call another that opens one; share repository methods instead.
-- Jobs enqueued in a transaction are picked up by polling (about a second) since workers can't be woken before the commit.
-
 ### Config additions
 
 `LOG_LEVEL`, `SHUTDOWN_TIMEOUT`, `JOB_WORKERS`, `JOBS_KEEP_DONE`, `JOBS_KEEP_FAILED`.
@@ -221,7 +159,7 @@ u, err := s.users.ByEmail(ctx, email)
 ## Build order
 
 1. ~~`pkg/clock`, `pkg/secure` (tokens + IDs)~~ done
-2. `pkg/dbtx`, `pkg/sqlite`, `pkg/migrate`
+2. ~~`pkg/dbtx`, `pkg/sqlite`, `pkg/migrate`~~ done
 3. Logging, `pkg/run`; `cmd/web` gets graceful shutdown
 4. `pkg/events`
 5. `pkg/jobs` (with cleanup job)

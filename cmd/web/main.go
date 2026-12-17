@@ -1,14 +1,15 @@
 package main
 
 import (
-	"database/sql"
+	"context"
 	"log"
 	"net/http"
 
 	"github.com/starfederation/datastar-go/datastar"
-	_ "modernc.org/sqlite"
 
 	"hypermedia/internal/config"
+	"hypermedia/pkg/migrate"
+	"hypermedia/pkg/sqlite"
 )
 
 func main() {
@@ -17,11 +18,24 @@ func main() {
 		log.Fatal(err)
 	}
 
-	db, err := sql.Open("sqlite", "file:"+cfg.DBPath+"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)")
+	ctx := context.Background()
+
+	db, err := sqlite.Open(ctx, cfg.DBPath)
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	defer db.Close()
+
+	// Each module's migrations are added here as it lands, in dependency order.
+	applied, err := migrate.Up(ctx, db.Write)
+	for _, m := range applied {
+		log.Printf("migrated %s %s (%s)", m.Module, m.Path, m.Duration)
+	}
+
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	mux := http.NewServeMux()
 
@@ -31,7 +45,7 @@ func main() {
 
 	mux.HandleFunc("GET /hello", func(w http.ResponseWriter, r *http.Request) {
 		var version string
-		if err := db.QueryRowContext(r.Context(), "SELECT sqlite_version()").Scan(&version); err != nil {
+		if err := db.Read.QueryRowContext(r.Context(), "SELECT sqlite_version()").Scan(&version); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

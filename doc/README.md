@@ -10,6 +10,9 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [validate.md](validate.md) | `pkg/validate`                  | Input validation builders, nesting with dot paths             |
 | [clock.md](clock.md)       | `pkg/clock`                     | Current time through an interface; fake clock for tests       |
 | [secure.md](secure.md)     | `pkg/secure`                    | Secret tokens with stored hashes; prefixed IDs like `usr_...` |
+| [sqlite.md](sqlite.md)     | `pkg/sqlite`                    | Opening SQLite: writer and reader pools, pragmas              |
+| [dbtx.md](dbtx.md)         | `pkg/dbtx`                      | Transactions across repositories with `WithTx`                |
+| [migrate.md](migrate.md)   | `pkg/migrate`                   | Per-module SQL migrations with goose                          |
 
 [plan.md](plan.md) holds what is decided but not built yet.
 
