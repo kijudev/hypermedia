@@ -13,6 +13,10 @@ run: gen
 dev:
     go tool templ generate --watch --proxy="http://localhost:8080" --cmd="go run ./cmd/web"
 
+# run the tests
+test: gen
+    go test ./tests/...
+
 build: gen
     go build -o bin/web ./cmd/web
 

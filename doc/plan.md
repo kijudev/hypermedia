@@ -109,4 +109,3 @@ Scope: core only. Not yet: password reset, email verification, login throttling.
 - Live updates: events -> Datastar SSE
 - Login throttling (rate limiter), password reset, email verification
 - Health endpoint, SQLite backups (`VACUUM INTO` as a recurring job)
-- Test helpers in `tests/`: in-memory SQLite with migrations, fake clock

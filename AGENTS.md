@@ -22,6 +22,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 
 - `just gen` - generate templ code (`*_templ.go` is gitignored; generate before `go vet`/`go build`)
 - `just run` / `just dev` - run / live reload
+- `just test` - tests in `tests/unit` (exported APIs only; add one when changing behaviour)
 - `just build`, `just fmt`, `just tidy`, `just clean`
 
 ## Conventions
