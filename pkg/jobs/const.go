@@ -39,3 +39,17 @@ const (
 	// shutdownWait is how long running jobs get on shutdown outside run.Run.
 	shutdownWait = 5 * time.Second
 )
+
+// SQL literals for jobs.status, the values the migration's CHECK allows.
+// They are spliced into query text (not bound as parameters) so SQLite can
+// use the partial indexes that are defined on them.
+const (
+	statusPending = "'pending'"
+	statusRunning = "'running'"
+	statusDone    = "'done'"
+	statusFailed  = "'failed'"
+)
+
+// errWorkerLost is recorded for a job whose worker died on its last allowed
+// attempt, e.g. because the job crashed the process.
+const errWorkerLost = "worker lost on last attempt (crashed or killed mid-run)"

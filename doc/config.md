@@ -2,8 +2,8 @@
 
 Settings come from environment variables, with `.env` as a fallback. Two packages:
 
-- `pkg/config` - generic: `.env` parsing and typed lookups that collect errors.
-- `internal/config` - this app's `Config` struct and `Load()`.
+- `pkg/env` - generic: `.env` parsing and typed lookups that collect errors.
+- `internal/config` - this app's `Config` and `Load()`.
 
 ## Files and precedence
 
@@ -17,35 +17,43 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 | Variable           | Default                       | Values                                                                   |
 | ------------------ | ----------------------------- | ------------------------------------------------------------------------ |
 | `APP_MODE`         | `dev`                         | `dev`, `prod`                                                            |
+| `SHUTDOWN_TIMEOUT` | `10s`                         | time running work gets to finish on shutdown                             |
 | `SERVER_ADDR`      | `:8080`                       | listen address                                                           |
 | `DB_PATH`          | `app.db`                      | SQLite file path                                                         |
 | `LOG_LEVEL`        | `info`                        | `trace` to `error`, plus `module=level` pairs ([logging.md](logging.md)) |
 | `LOG_FORMAT`       | `pretty` (dev), `json` (prod) | `pretty`, `text`, `json`                                                 |
 | `LOG_SOURCE`       | `true` (dev), `false` (prod)  | add file:line to log lines                                               |
-| `SHUTDOWN_TIMEOUT` | `10s`                         | time running work gets to finish on shutdown                             |
-| `JOB_WORKERS`      | `4`                           | jobs running at once ([jobs.md](jobs.md))                                |
+| `JOBS_WORKERS`     | `4`                           | jobs running at once ([jobs.md](jobs.md))                                |
 | `JOBS_KEEP_DONE`   | `168h`                        | how long done jobs stay in the table                                     |
 | `JOBS_KEEP_FAILED` | `720h`                        | how long failed jobs stay in the table                                   |
 
-## Using it
+## Shape
 
-`main` calls `Load()` once and passes the `Config` down. There is no global config.
+Settings are grouped by area. A group that configures a package uses that package's `Options` type, so wiring is one line (`jobs.New(db, cfg.Jobs)`, `logging.New(cfg.Log)`).
 
 ```go
-cfg, err := config.Load() // internal/config
-if err != nil {
-	log.Fatal(err)
+type Config struct {
+	Mode            AppMode
+	ShutdownTimeout time.Duration
+	Server          Server          // Addr
+	DB              DB              // Path
+	Log             logging.Options // Levels, Format, Source
+	Jobs            jobs.Options    // Workers, KeepDone, KeepFailed
 }
 ```
+
+`main` calls `config.Load()` once and passes the `Config` down. There is no global config. Defaults owned by a package come from it (`jobs.DefaultWorkers`, `run.DefaultShutdownTimeout`); app-only defaults live in `internal/config/const.go`.
+
+## Errors
 
 All problems are reported together, never just the first. A broken config is the operator's problem, never a user's, so `Err()` returns an `apperr.Internal("invalid configuration")` wrapping every problem (see [apperr.md](apperr.md)):
 
 ```
 internal: invalid configuration: APP_MODE: must be one of [dev prod]
-SESSION_SECRET: is required
+JOBS_WORKERS: must be an integer
 ```
 
-Each problem is `"KEY: <error>"` around a sentinel from `pkg/config/errors.go`, so `errors.Is(err, config.ErrRequired)` works:
+Each problem is `"KEY: <error>"` around a sentinel from `pkg/env/errors.go`, so `errors.Is(err, env.ErrRequired)` works:
 
 | Error         | Text                                |
 | ------------- | ----------------------------------- |
@@ -60,43 +68,46 @@ Each problem is `"KEY: <error>"` around a sentinel from `pkg/config/errors.go`, 
 
 ## Adding a setting
 
-1. Add the field to `Config` in `internal/config/config.go`.
-2. Read it in `Load()` with one of the lookups below.
+1. Add the field to its group in `internal/config/config.go` (or a new group with its own `loadX` function).
+2. Read it in `Load()` or the group's loader with one of the lookups below.
 3. Document it in `.env.example` and the table above.
 
 ```go
-cfg := Config{
-	ServerAddr: env.String("SERVER_ADDR", ":8080"),
-	Workers:    env.Int("WORKERS", 4),
-	Debug:      env.Bool("DEBUG", false),
-	Timeout:    env.Duration("TIMEOUT", 5*time.Second),
-	Secret:     env.Required("SESSION_SECRET"),
-	AppMode:    config.OneOf(env, "APP_MODE", AppModeDev, AppModeDev, AppModeProd),
+func loadMail(src *env.Source) Mail {
+	return Mail{
+		From:    src.Required("MAIL_FROM"),
+		Port:    src.Int("MAIL_PORT", defaultMailPort),
+		TLS:     src.Bool("MAIL_TLS", true),
+		Timeout: src.Duration("MAIL_TIMEOUT", defaultMailTimeout),
+		Mode:    env.OneOf(src, "MAIL_MODE", MailConsole, MailConsole, MailSMTP),
+	}
 }
 ```
 
-## pkg/config API
+## pkg/env API
 
-| Function                               | Behaviour                                                                   |
-| -------------------------------------- | --------------------------------------------------------------------------- |
-| `FromOS(files...)`                     | real env first, then `.env` files (later files win); missing files are fine |
-| `FromMap(map)` / `New(lookup)`         | fixed values or any lookup, for tests                                       |
-| `e.String/Int/Bool/Duration(key, def)` | typed value or `def` when unset                                             |
-| `e.Required(key)`                      | string that must be set                                                     |
-| `OneOf(e, key, def, allowed...)`       | value from a fixed set; works with named string types                       |
-| `Parse(e, key, def, fail, fn)`         | any type: `fn` is a `func(string) (T, error)`; `fail` is recorded on error  |
-| `Must(e, key, fail, fn)`               | like `Parse`, but required                                                  |
-| `e.Err()`                              | all problems wrapped in one `apperr.Internal`, or nil                       |
+| Function                                 | Behaviour                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| `env.FromOS(files...)`                   | real env first, then `.env` files (later files win); missing files are fine |
+| `env.FromMap(map)` / `env.New(lookup)`   | fixed values or any lookup, for tests                                       |
+| `src.String/Int/Bool/Duration(key, def)` | typed value or `def` when unset                                             |
+| `src.Required(key)`                      | string that must be set                                                     |
+| `env.OneOf(src, key, def, allowed...)`   | value from a fixed set; works with named string types                       |
+| `env.Parse(src, key, def, fail, fn)`     | any type: `fn` is a `func(string) (T, error)`; `fail` is recorded on error  |
+| `env.Must(src, key, fail, fn)`           | like `Parse`, but required                                                  |
+| `src.Err()`                              | all problems wrapped in one `apperr.Internal`, or nil                       |
+
+`src` is the `*env.Source` returned by `FromOS`.
 
 ## Custom types
 
 `Parse` takes the error to record and drops the parser's own error, since parsers like `url.Parse` echo the value, which may be a secret. So standard parsers can be passed directly:
 
 ```go
-baseURL := config.Parse(env, "BASE_URL", defaultURL, config.ErrURL, url.ParseRequestURI)
+baseURL := env.Parse(src, "BASE_URL", defaultURL, env.ErrURL, url.ParseRequestURI)
 ```
 
-For a new kind of problem, add a sentinel to `errors.go` (or pass your own `errors.New`). Its text must not include the value.
+For a new kind of problem, add a sentinel to `pkg/env/errors.go` (or pass your own `errors.New`). Its text must not include the value.
 
 ## .env syntax
 

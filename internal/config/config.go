@@ -1,4 +1,6 @@
-// Package config holds this app's settings.
+// Package config holds this app's settings, grouped by area. Groups that
+// configure a package use that package's Options type, so wiring is
+// jobs.New(db, cfg.Jobs).
 package config
 
 import (
@@ -6,9 +8,10 @@ import (
 	"log/slog"
 	"time"
 
-	"hypermedia/pkg/config"
+	"hypermedia/pkg/env"
 	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/logging"
+	"hypermedia/pkg/run"
 )
 
 var errLogLevel = errors.New("must be like info or info,jobs=debug (levels: trace, debug, info, warn, error)")
@@ -21,51 +24,66 @@ const (
 )
 
 type Config struct {
-	AppMode         AppMode
-	ServerAddr      string
-	DBPath          string
-	LogLevels       logging.Levels
-	LogFormat       logging.Format
-	LogSource       bool
+	Mode            AppMode
 	ShutdownTimeout time.Duration
-	JobWorkers      int
-	JobsKeepDone    time.Duration
-	JobsKeepFailed  time.Duration
+	Server          Server
+	DB              DB
+	Log             logging.Options
+	Jobs            jobs.Options
 }
 
+type Server struct {
+	Addr string
+}
+
+type DB struct {
+	Path string
+}
+
+// Load reads settings from the environment, falling back to .env, and
+// reports every bad one at once.
 func Load() (Config, error) {
-	env, err := config.FromOS(dotenvFile)
+	src, err := env.FromOS(dotenvFile)
 	if err != nil {
 		return Config{}, err
 	}
 
-	mode := config.OneOf(env, "APP_MODE", AppModeDev, AppModeDev, AppModeProd)
+	mode := env.OneOf(src, "APP_MODE", AppModeDev, AppModeDev, AppModeProd)
 
-	// Defaults follow the mode: readable in dev, JSON without source in prod.
+	cfg := Config{
+		Mode:            mode,
+		ShutdownTimeout: src.Duration("SHUTDOWN_TIMEOUT", run.DefaultShutdownTimeout),
+		Server:          Server{Addr: src.String("SERVER_ADDR", defaultServerAddr)},
+		DB:              DB{Path: src.String("DB_PATH", defaultDBPath)},
+		Log:             loadLog(src, mode),
+		Jobs:            loadJobs(src),
+	}
+
+	if err := src.Err(); err != nil {
+		return Config{}, err
+	}
+
+	return cfg, nil
+}
+
+// loadLog defaults to readable output in dev and JSON without source in prod.
+func loadLog(src *env.Source, mode AppMode) logging.Options {
 	format, source := logging.FormatPretty, true
 	if mode == AppModeProd {
 		format, source = logging.FormatJSON, false
 	}
 
-	defaultLevels := logging.Levels{Default: slog.LevelInfo}
-
-	cfg := Config{
-		AppMode:    mode,
-		ServerAddr: env.String("SERVER_ADDR", defaultServerAddr),
-		DBPath:     env.String("DB_PATH", defaultDBPath),
-		LogLevels:  config.Parse(env, "LOG_LEVEL", defaultLevels, errLogLevel, logging.ParseLevels),
-		LogFormat: config.OneOf(env, "LOG_FORMAT", format,
-			logging.FormatPretty, logging.FormatText, logging.FormatJSON),
-		LogSource:       env.Bool("LOG_SOURCE", source),
-		ShutdownTimeout: env.Duration("SHUTDOWN_TIMEOUT", defaultShutdownTimeout),
-		JobWorkers:      env.Int("JOB_WORKERS", jobs.DefaultWorkers),
-		JobsKeepDone:    env.Duration("JOBS_KEEP_DONE", jobs.DefaultKeepDone),
-		JobsKeepFailed:  env.Duration("JOBS_KEEP_FAILED", jobs.DefaultKeepFailed),
+	return logging.Options{
+		Levels: env.Parse(src, "LOG_LEVEL", logging.Levels{Default: slog.LevelInfo}, errLogLevel, logging.ParseLevels),
+		Format: env.OneOf(src, "LOG_FORMAT", format, logging.FormatPretty, logging.FormatText, logging.FormatJSON),
+		Source: src.Bool("LOG_SOURCE", source),
 	}
+}
 
-	if err := env.Err(); err != nil {
-		return Config{}, err
+func loadJobs(src *env.Source) jobs.Options {
+	return jobs.Options{
+		Workers:    src.Int("JOBS_WORKERS", jobs.DefaultWorkers),
+		KeepDone:   src.Duration("JOBS_KEEP_DONE", jobs.DefaultKeepDone),
+		KeepFailed: src.Duration("JOBS_KEEP_FAILED", jobs.DefaultKeepFailed),
 	}
-
-	return cfg, nil
 }

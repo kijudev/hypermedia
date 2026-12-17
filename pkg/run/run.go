@@ -30,13 +30,21 @@ type Component struct {
 type Options struct {
 	// ShutdownTimeout is how long all components together get to stop after
 	// shutdown starts. After that Run gives up on them and returns an error.
+	// Defaults to DefaultShutdownTimeout.
 	ShutdownTimeout time.Duration
-	Logger          *slog.Logger
+	Logger          *slog.Logger // defaults to slog.Default()
 }
 
-type result struct {
-	name string
-	err  error
+func (o Options) withDefaults() Options {
+	if o.ShutdownTimeout <= 0 {
+		o.ShutdownTimeout = DefaultShutdownTimeout
+	}
+
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+
+	return o
 }
 
 // Run starts the components in order and blocks until shutdown. Shutdown
@@ -48,10 +56,8 @@ type result struct {
 // returns nil. After the first signal, signals go back to their default, so a
 // second Ctrl-C kills the process at once.
 func Run(ctx context.Context, opts Options, components ...Component) error {
+	opts = opts.withDefaults()
 	log := opts.Logger
-	if log == nil {
-		log = slog.Default()
-	}
 
 	sigCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()

@@ -77,12 +77,9 @@ The queue itself runs `jobs.cleanup` hourly: done jobs older than `KeepDone` and
 ## Setup
 
 ```go
-queue := jobs.New(db, jobs.Options{ // db is *sqlite.DB
-	Workers:    cfg.JobWorkers,
-	KeepDone:   cfg.JobsKeepDone,
-	KeepFailed: cfg.JobsKeepFailed,
-	Logger:     logging.Module(logger, "jobs"),
-})
+opts := cfg.Jobs // jobs.Options from JOBS_* settings
+opts.Logger = logging.Module(logger, "jobs")
+queue := jobs.New(db, opts) // db is *sqlite.DB
 
 migrate.Module{Name: "jobs", FS: jobs.Migrations}
 run.Component{Name: "jobs", Run: queue.Run} // after events, before http
@@ -100,13 +97,14 @@ run.Component{Name: "jobs", Run: queue.Run} // after events, before http
 
 ## How it works
 
-| Topic         | Behaviour                                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| Claiming      | one `UPDATE ... RETURNING` on the single writer: the next due job of a kind this process handles               |
-| Lock          | a claimed job is locked for `Timeout` + 30s; if the worker dies, it is claimed again after that                |
-| Stale runs    | outcomes are recorded only if the job wasn't claimed again meanwhile (checked by attempt number)               |
-| Unknown kinds | left alone, e.g. jobs from a newer version of the app                                                          |
-| Shutdown      | no new claims; running jobs get until `run.Deadline`, then are cancelled and put back without using an attempt |
+| Topic         | Behaviour                                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Claiming      | one `UPDATE ... RETURNING` on the single writer: the next due job of a kind this process handles                           |
+| Lock          | a claimed job is locked for `Timeout` + 30s; if the worker dies, it is claimed again after that                            |
+| Lost worker   | a job whose lock expired on its last attempt (e.g. it crashed the process) is `failed` with "worker lost", never run again |
+| Stale runs    | outcomes are recorded only if the job wasn't claimed again meanwhile (checked by attempt number)                           |
+| Unknown kinds | left alone, e.g. jobs from a newer version of the app                                                                      |
+| Shutdown      | no new claims; running jobs get until `run.Deadline`, then are cancelled and put back without using an attempt             |
 
 ## Table
 

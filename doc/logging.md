@@ -10,15 +10,11 @@
 
 ## Setup
 
-`cmd/web` builds one logger from config and sets it as the default:
+`cmd/web` builds one logger from config (`cfg.Log` is a `logging.Options`) and sets it as the default:
 
 ```go
-logger := logging.New(logging.Options{
-	Format: cfg.LogFormat, // FormatPretty | FormatText | FormatJSON
-	Levels: cfg.LogLevels, // from LOG_LEVEL
-	Source: cfg.LogSource,
-})
-slog.SetDefault(logger) // only for libraries and the standard log package
+logger := logging.New(cfg.Log) // Format, Levels, Source; Out defaults to stderr
+slog.SetDefault(logger)        // only for libraries and the standard log package
 ```
 
 | Variable     | Default                       | Values                                                               |
@@ -32,7 +28,7 @@ slog.SetDefault(logger) // only for libraries and the standard log package
 A service gets its logger in the constructor, scoped to its module, and always logs with the `*Context` methods:
 
 ```go
-// wiring (cmd/web)
+// wiring (internal/app)
 svc := auth.NewService(repo, logging.Module(logger, "auth"))
 
 // service

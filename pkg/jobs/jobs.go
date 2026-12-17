@@ -17,10 +17,8 @@ package jobs
 
 import (
 	"context"
-	"database/sql"
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -29,21 +27,57 @@ import (
 	"hypermedia/pkg/clock"
 	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/msg"
-	"hypermedia/pkg/secure"
 )
 
 //go:embed migrations/*.sql
 var Migrations embed.FS
 
 type Options struct {
+	// Zero values get the defaults noted.
 	Workers      int           // goroutines running jobs; DefaultWorkers
 	PollInterval time.Duration // how often idle workers look for jobs; DefaultPollInterval
 	Timeout      time.Duration // per run of a job; DefaultTimeout
 	MaxAttempts  int           // default for Enqueue; DefaultMaxAttempts
 	KeepDone     time.Duration // history kept for done jobs; DefaultKeepDone
 	KeepFailed   time.Duration // history kept for failed jobs; DefaultKeepFailed
-	Clock        clock.Clock   // default clock.System
-	Logger       *slog.Logger
+	Clock        clock.Clock   // clock.System
+	Logger       *slog.Logger  // slog.Default()
+}
+
+func (o Options) withDefaults() Options {
+	if o.Workers <= 0 {
+		o.Workers = DefaultWorkers
+	}
+
+	if o.PollInterval <= 0 {
+		o.PollInterval = DefaultPollInterval
+	}
+
+	if o.Timeout <= 0 {
+		o.Timeout = DefaultTimeout
+	}
+
+	if o.MaxAttempts <= 0 {
+		o.MaxAttempts = DefaultMaxAttempts
+	}
+
+	if o.KeepDone <= 0 {
+		o.KeepDone = DefaultKeepDone
+	}
+
+	if o.KeepFailed <= 0 {
+		o.KeepFailed = DefaultKeepFailed
+	}
+
+	if o.Clock == nil {
+		o.Clock = clock.System{}
+	}
+
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+
+	return o
 }
 
 // DB is the database a Queue uses; *sqlite.DB satisfies it.
@@ -85,44 +119,13 @@ type recurring struct {
 }
 
 func New(db DB, opts Options) *Queue {
-	if opts.Workers <= 0 {
-		opts.Workers = DefaultWorkers
-	}
-
-	if opts.PollInterval <= 0 {
-		opts.PollInterval = DefaultPollInterval
-	}
-
-	if opts.Timeout <= 0 {
-		opts.Timeout = DefaultTimeout
-	}
-
-	if opts.MaxAttempts <= 0 {
-		opts.MaxAttempts = DefaultMaxAttempts
-	}
-
-	if opts.KeepDone <= 0 {
-		opts.KeepDone = DefaultKeepDone
-	}
-
-	if opts.KeepFailed <= 0 {
-		opts.KeepFailed = DefaultKeepFailed
-	}
-
-	if opts.Clock == nil {
-		opts.Clock = clock.System{}
-	}
-
-	log := opts.Logger
-	if log == nil {
-		log = slog.Default()
-	}
+	opts = opts.withDefaults()
 
 	q := &Queue{
 		core: &core{
 			db:       db,
 			opts:     opts,
-			log:      log,
+			log:      opts.Logger,
 			handlers: map[string]*handler{},
 			every:    map[string]recurring{},
 			wake:     make(chan struct{}, 1),
@@ -184,102 +187,6 @@ func Every(q *Queue, interval time.Duration, job msg.Message) {
 // if the transaction commits. Workers pick it up on their next poll.
 func (q *Queue) WithTx(tx dbtx.DBTX) *Queue {
 	return &Queue{core: q.core, conn: q.conn.WithTx(tx), inTx: true}
-}
-
-type enqueueOptions struct {
-	runAt       time.Time
-	delay       time.Duration
-	unique      string
-	maxAttempts int
-}
-
-type EnqueueOption func(*enqueueOptions)
-
-// Delay runs the job no earlier than d from now.
-func Delay(d time.Duration) EnqueueOption {
-	return func(o *enqueueOptions) { o.delay = d }
-}
-
-// At runs the job no earlier than t.
-func At(t time.Time) EnqueueOption {
-	return func(o *enqueueOptions) { o.runAt = t }
-}
-
-// Unique skips the enqueue while a pending or running job has the same key;
-// Enqueue then returns that job's ID. Once it is done or failed, the key is
-// free again.
-func Unique(key string) EnqueueOption {
-	return func(o *enqueueOptions) { o.unique = key }
-}
-
-// MaxAttempts overrides Options.MaxAttempts for this job.
-func MaxAttempts(n int) EnqueueOption {
-	return func(o *enqueueOptions) { o.maxAttempts = n }
-}
-
-// Enqueue stores job to run and returns its ID.
-func (q *Queue) Enqueue(ctx context.Context, job msg.Message, opts ...EnqueueOption) (string, error) {
-	now := q.opts.Clock.Now()
-	o := enqueueOptions{runAt: now, maxAttempts: q.opts.MaxAttempts}
-
-	for _, opt := range opts {
-		opt(&o)
-	}
-
-	if o.delay > 0 {
-		o.runAt = now.Add(o.delay)
-	}
-
-	payload, err := json.Marshal(job)
-	if err != nil {
-		return "", fmt.Errorf("jobs: encode %s: %w", job.Kind(), err)
-	}
-
-	id, err := insert(ctx, q.conn.Write, job.Kind(), payload, o, now)
-	if err != nil {
-		return "", fmt.Errorf("jobs: enqueue %s: %w", job.Kind(), err)
-	}
-
-	if !q.inTx && !o.runAt.After(now) {
-		q.notify()
-	}
-
-	return id, nil
-}
-
-func insert(ctx context.Context, db dbtx.DBTX, kind string, payload []byte, o enqueueOptions, now time.Time) (string, error) {
-	var unique any
-	if o.unique != "" {
-		unique = o.unique
-	}
-
-	id := secure.ID(idPrefix)
-
-	res, err := db.ExecContext(ctx, `
-		INSERT INTO jobs (id, kind, payload, status, max_attempts, run_at, unique_key, created_at)
-		VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
-		ON CONFLICT (unique_key) WHERE unique_key IS NOT NULL AND status IN ('pending', 'running')
-		DO NOTHING`,
-		id, kind, string(payload), o.maxAttempts, o.runAt.Unix(), unique, now.Unix(),
-	)
-	if err != nil {
-		return "", err
-	}
-
-	if n, _ := res.RowsAffected(); n == 1 {
-		return id, nil
-	}
-
-	// A job with this key is already waiting or running.
-	err = db.QueryRowContext(ctx, `
-		SELECT id FROM jobs
-		WHERE unique_key = ? AND status IN ('pending', 'running')`, o.unique,
-	).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("unique job %q vanished", o.unique)
-	}
-
-	return id, err
 }
 
 // notify wakes one idle worker without waiting.

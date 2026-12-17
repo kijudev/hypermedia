@@ -38,7 +38,21 @@ Then components are stopped one at a time, last started first: its context is ca
 | `run.Deadline(ctx)` | 90% of `ShutdownTimeout`: components should be done by then               |
 | `ShutdownTimeout`   | `Run` gives up, logs which components are still running, returns an error |
 
-`Run` returns the failed components' errors joined, a timeout error, or nil for a clean stop. `LOG_LEVEL=info,run=debug` logs each `stopping` step.
+`ShutdownTimeout` defaults to `run.DefaultShutdownTimeout` (10s) and the logger to `slog.Default()`. `Run` returns the failed components' errors joined, a timeout error, or nil for a clean stop. `LOG_LEVEL=info,run=debug` logs each `stopping` step.
+
+## Waiting for work in flight
+
+A component that runs work in the background (event handlers, job workers) stops taking new work when its context is cancelled, then uses `run.Drain` to wait for the rest:
+
+```go
+<-ctx.Done()
+
+if run.Drain(ctx, &wg, fallback, cancelWork) {
+	log.Warn("work still running at deadline was cancelled")
+}
+```
+
+`Drain` waits until `run.Deadline(ctx)` (or `fallback` outside `Run`); if time runs out it calls `cancelWork`, waits for the work to return and reports `true`.
 
 ## HTTP
 

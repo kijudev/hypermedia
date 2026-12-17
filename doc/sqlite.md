@@ -3,7 +3,7 @@
 `pkg/sqlite` opens one SQLite file as two connection pools, using the pure-Go `modernc.org/sqlite` driver (no cgo).
 
 ```go
-db, err := sqlite.Open(ctx, cfg.DBPath)
+db, err := sqlite.Open(ctx, cfg.DB.Path)
 defer db.Close()
 
 db.Write  // *sql.DB, one connection

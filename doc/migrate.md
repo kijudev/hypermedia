@@ -33,13 +33,15 @@ CREATE TABLE users (
 
 ## In the app
 
-`cmd/web` applies every module at startup, on the writer, in dependency order:
+`internal/app` applies every module at startup, on the writer, in dependency order. The list lives in `internal/app/modules.go`:
 
 ```go
-applied, err := migrate.Up(ctx, db.Write,
-	migrate.Module{Name: "auth", FS: auth.Migrations},
-	migrate.Module{Name: "jobs", FS: jobs.Migrations},
-)
+func (a *App) migrations() []migrate.Module {
+	return []migrate.Module{
+		{Name: "jobs", FS: jobs.Migrations},
+		{Name: "auth", FS: auth.Migrations},
+	}
+}
 ```
 
 `Up` returns what it applied (`Module`, `Version`, `Path`, `Duration`) and stops at the first failure; earlier migrations stay applied.

@@ -42,7 +42,23 @@ type Options struct {
 	// when not under run.Run; under it the bus drains until run.Deadline.
 	// Defaults to DefaultDrainTimeout.
 	DrainTimeout time.Duration
-	Logger       *slog.Logger
+	Logger       *slog.Logger // defaults to slog.Default()
+}
+
+func (o Options) withDefaults() Options {
+	if o.Buffer <= 0 {
+		o.Buffer = DefaultBuffer
+	}
+
+	if o.DrainTimeout <= 0 {
+		o.DrainTimeout = DefaultDrainTimeout
+	}
+
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+
+	return o
 }
 
 // Bus delivers events to handlers. Register handlers before Run; Run is a
@@ -77,24 +93,12 @@ type handler struct {
 }
 
 func New(opts Options) *Bus {
-	if opts.Buffer <= 0 {
-		opts.Buffer = DefaultBuffer
-	}
-
-	if opts.DrainTimeout <= 0 {
-		opts.DrainTimeout = DefaultDrainTimeout
-	}
-
-	log := opts.Logger
-	if log == nil {
-		log = slog.Default()
-	}
-
+	opts = opts.withDefaults()
 	hard, stop := context.WithCancel(context.Background())
 
 	return &Bus{
 		opts:     opts,
-		log:      log,
+		log:      opts.Logger,
 		handlers: map[string][]*handler{},
 		done:     make(chan struct{}),
 		sealed:   make(chan struct{}),
@@ -214,18 +218,8 @@ func (b *Bus) Run(ctx context.Context) error {
 	b.inflight.Wait()
 	close(b.sealed)
 
-	finished := make(chan struct{})
-	go func() {
-		b.wg.Wait()
-		close(finished)
-	}()
-
-	select {
-	case <-finished:
-	case <-time.After(b.drainTime(ctx)):
-		b.stop()
-		b.log.Warn("drain timed out; cancelling handlers")
-		<-finished
+	if run.Drain(ctx, &b.wg, b.opts.DrainTimeout, b.stop) {
+		b.log.Warn("drain timed out; handlers were cancelled")
 	}
 
 	b.stop()
@@ -235,14 +229,6 @@ func (b *Bus) Run(ctx context.Context) error {
 	}
 
 	return nil
-}
-
-func (b *Bus) drainTime(ctx context.Context) time.Duration {
-	if t, ok := run.Deadline(ctx); ok {
-		return time.Until(t)
-	}
-
-	return b.opts.DrainTimeout
 }
 
 // work handles h's events in order until the bus is sealed, then drains.

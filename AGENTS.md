@@ -8,7 +8,9 @@ Read [doc/README.md](doc/README.md) first. It indexes one short page per package
 
 ## Layout
 
-- `cmd/<app>/` - binaries (`cmd/web` is the server)
+- `cmd/<app>/` - binaries; `main` only loads config and runs `internal/app`
+- `internal/app` - wiring; new modules plug in via `internal/app/modules.go` (migrations, handlers)
+- `internal/web` - HTTP handlers and templ views
 - `internal/` - app-specific code
 - `pkg/` - reusable code; most of the template lives here; never imports `internal/`
 - `tests/` - tests, outside the source tree

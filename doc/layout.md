@@ -3,8 +3,11 @@
 Go + templ + Datastar + SQLite, with a Nix dev shell and `just`.
 
 ```
-cmd/<app>/     one directory per binary (cmd/web is the HTTP server)
-internal/      code specific to this app (its Config, later its domain)
+cmd/<app>/     one directory per binary; main only loads config, builds the logger and runs internal/app
+internal/      code specific to this app:
+  app/         wiring: database, migrations, events, jobs, modules, HTTP server (modules.go is where modules plug in)
+  config/      settings, grouped by area
+  web/         HTTP handlers and templ views
 pkg/           reusable code with no app knowledge; most of the template lives here
 tests/         tests, kept outside the source tree
 doc/           these docs
@@ -18,7 +21,7 @@ Rule of thumb: `pkg/` never imports `internal/`. If something in `pkg/` needs ap
 - templ is pinned in `go.mod` as a tool and runs as `go tool templ`, so the generator always matches the library.
 - SQLite uses `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`); `-race` needs cgo, so it is not available in the dev shell.
 - Migrations use goose as a library (no CLI needed); see [migrate.md](migrate.md).
-- Datastar's client loads from the jsDelivr CDN in `cmd/web/index.templ`.
+- Datastar's client loads from the jsDelivr CDN in `internal/web/index.templ`.
 - Flakes only see files tracked by git: `git add` new files.
 
 ## Recipes

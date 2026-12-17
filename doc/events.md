@@ -10,7 +10,7 @@ func (UserRegistered) Kind() string { return "auth.user_registered" }
 
 err := bus.Publish(ctx, auth.UserRegistered{UserID: u.ID, Email: u.Email})
 
-// wiring (cmd/web), before run.Run
+// wiring (internal/app/modules.go, register), before run.Run
 events.Handle(bus, "send-welcome", func(ctx context.Context, e auth.UserRegistered) error {
 	_, err := q.Enqueue(ctx, mail.Welcome{UserID: e.UserID, To: e.Email})
 

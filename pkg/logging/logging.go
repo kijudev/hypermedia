@@ -35,13 +35,22 @@ type Options struct {
 	Out    io.Writer // defaults to os.Stderr
 }
 
+func (o Options) withDefaults() Options {
+	if o.Format == "" {
+		o.Format = FormatPretty
+	}
+
+	if o.Out == nil {
+		o.Out = os.Stderr
+	}
+
+	return o
+}
+
 // New builds a logger. Pass it down explicitly; call slog.SetDefault once in
 // main so libraries using slog or the standard log package end up there too.
 func New(opts Options) *slog.Logger {
-	out := opts.Out
-	if out == nil {
-		out = os.Stderr
-	}
+	opts = opts.withDefaults()
 
 	// Levels are decided by the wrapping handler; the output handler takes
 	// everything it is given.
@@ -61,11 +70,11 @@ func New(opts Options) *slog.Logger {
 
 	switch opts.Format {
 	case FormatJSON:
-		next = slog.NewJSONHandler(out, ho)
+		next = slog.NewJSONHandler(opts.Out, ho)
 	case FormatText:
-		next = slog.NewTextHandler(out, ho)
+		next = slog.NewTextHandler(opts.Out, ho)
 	default:
-		next = newPretty(out, opts.Source)
+		next = newPretty(opts.Out, opts.Source)
 	}
 
 	return slog.New(&handler{next: next, levels: opts.Levels, level: opts.Levels.Default})

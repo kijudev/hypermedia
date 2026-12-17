@@ -1,10 +1,10 @@
-// Package config reads typed settings from the environment and .env files.
+// Package env reads typed settings from the environment and .env files.
 //
 // Lookups never stop at the first problem: every missing or invalid value
 // is recorded as "KEY: <error>" (see errors.go), and Err reports them all at
 // once, wrapped in an apperr.Internal: a broken config is the operator's
 // problem, never a user's.
-package config
+package env
 
 import (
 	"errors"
@@ -18,19 +18,19 @@ import (
 	"hypermedia/pkg/apperr"
 )
 
-// Env looks up settings and collects errors along the way.
-type Env struct {
+// Source looks up settings and collects errors along the way.
+type Source struct {
 	lookup func(key string) (string, bool)
 	errs   []error
 }
 
-// New creates an Env backed by an arbitrary lookup, e.g. a map in tests.
-func New(lookup func(key string) (string, bool)) *Env {
-	return &Env{lookup: lookup}
+// New creates a Source backed by an arbitrary lookup, e.g. a map in tests.
+func New(lookup func(key string) (string, bool)) *Source {
+	return &Source{lookup: lookup}
 }
 
-// FromMap creates an Env backed by a fixed set of values.
-func FromMap(vars map[string]string) *Env {
+// FromMap creates a Source backed by a fixed set of values.
+func FromMap(vars map[string]string) *Source {
 	return New(func(key string) (string, bool) {
 		v, ok := vars[key]
 
@@ -38,9 +38,9 @@ func FromMap(vars map[string]string) *Env {
 	})
 }
 
-// FromOS creates an Env backed by the process environment, falling back to
+// FromOS creates a Source backed by the process environment, falling back to
 // the given .env files. The real environment wins; among files, later ones win.
-func FromOS(files ...string) (*Env, error) {
+func FromOS(files ...string) (*Source, error) {
 	merged := map[string]string{}
 
 	for _, path := range files {
@@ -66,7 +66,7 @@ func FromOS(files ...string) (*Env, error) {
 }
 
 // Err returns nil, or an apperr.Internal wrapping every recorded problem.
-func (e *Env) Err() error {
+func (e *Source) Err() error {
 	if len(e.errs) == 0 {
 		return nil
 	}
@@ -74,12 +74,12 @@ func (e *Env) Err() error {
 	return apperr.Internal("invalid configuration").Wrap(errors.Join(e.errs...))
 }
 
-func (e *Env) fail(key string, err error) {
+func (e *Source) fail(key string, err error) {
 	e.errs = append(e.errs, fmt.Errorf("%s: %w", key, err))
 }
 
 // get returns the trimmed value; empty counts as unset.
-func (e *Env) get(key string) (string, bool) {
+func (e *Source) get(key string) (string, bool) {
 	v, ok := e.lookup(key)
 	v = strings.TrimSpace(v)
 
@@ -91,8 +91,8 @@ func (e *Env) get(key string) (string, bool) {
 // error is dropped, as it may echo the value, which may be a secret, so
 // standard parsers can be passed directly:
 //
-//	config.Parse(env, "BASE_URL", def, config.ErrURL, url.ParseRequestURI)
-func Parse[T any](e *Env, key string, def T, fail error, parse func(string) (T, error)) T {
+//	env.Parse(src, "BASE_URL", def, env.ErrURL, url.ParseRequestURI)
+func Parse[T any](e *Source, key string, def T, fail error, parse func(string) (T, error)) T {
 	raw, ok := e.get(key)
 	if !ok {
 		return def
@@ -109,7 +109,7 @@ func Parse[T any](e *Env, key string, def T, fail error, parse func(string) (T, 
 }
 
 // Must is like Parse, but records ErrRequired when key is unset.
-func Must[T any](e *Env, key string, fail error, parse func(string) (T, error)) T {
+func Must[T any](e *Source, key string, fail error, parse func(string) (T, error)) T {
 	var zero T
 	if _, ok := e.get(key); !ok {
 		e.fail(key, ErrRequired)
@@ -121,7 +121,7 @@ func Must[T any](e *Env, key string, fail error, parse func(string) (T, error)) 
 }
 
 // OneOf accepts only the listed values.
-func OneOf[T ~string](e *Env, key string, def T, allowed ...T) T {
+func OneOf[T ~string](e *Source, key string, def T, allowed ...T) T {
 	raw, ok := e.get(key)
 	if !ok {
 		return def
@@ -136,7 +136,7 @@ func OneOf[T ~string](e *Env, key string, def T, allowed ...T) T {
 	return def
 }
 
-func (e *Env) String(key, def string) string {
+func (e *Source) String(key, def string) string {
 	raw, ok := e.get(key)
 	if !ok {
 		return def
@@ -145,7 +145,7 @@ func (e *Env) String(key, def string) string {
 	return raw
 }
 
-func (e *Env) Required(key string) string {
+func (e *Source) Required(key string) string {
 	raw, ok := e.get(key)
 	if !ok {
 		e.fail(key, ErrRequired)
@@ -154,14 +154,14 @@ func (e *Env) Required(key string) string {
 	return raw
 }
 
-func (e *Env) Int(key string, def int) int {
+func (e *Source) Int(key string, def int) int {
 	return Parse(e, key, def, ErrInt, strconv.Atoi)
 }
 
-func (e *Env) Bool(key string, def bool) bool {
+func (e *Source) Bool(key string, def bool) bool {
 	return Parse(e, key, def, ErrBool, strconv.ParseBool)
 }
 
-func (e *Env) Duration(key string, def time.Duration) time.Duration {
+func (e *Source) Duration(key string, def time.Duration) time.Duration {
 	return Parse(e, key, def, ErrDuration, time.ParseDuration)
 }

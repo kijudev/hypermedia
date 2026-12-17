@@ -5,7 +5,7 @@ Short guides to the template's building blocks. Each page covers what a package 
 | Page                       | Package                         | What it covers                                                |
 | -------------------------- | ------------------------------- | ------------------------------------------------------------- |
 | [layout.md](layout.md)     | -                               | Directory layout, tooling, `just` recipes                     |
-| [config.md](config.md)     | `pkg/config`, `internal/config` | Typed settings from the environment and `.env`                |
+| [config.md](config.md)     | `pkg/env`, `internal/config`    | Typed settings from the environment and `.env`                |
 | [apperr.md](apperr.md)     | `pkg/apperr`                    | Application errors: kinds, user messages, field errors        |
 | [validate.md](validate.md) | `pkg/validate`                  | Input validation builders, nesting with dot paths             |
 | [clock.md](clock.md)       | `pkg/clock`                     | Current time through an interface; fake clock for tests       |
