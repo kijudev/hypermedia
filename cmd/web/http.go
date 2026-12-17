@@ -22,15 +22,15 @@ type routesDeps struct {
 
 // routes returns the app's HTTP handlers.
 func routes(d routesDeps) http.Handler {
-	r := chi.NewRouter()
+	router := chi.NewRouter()
 
-	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		if err := index().Render(r.Context(), w); err != nil {
 			d.Log.ErrorContext(r.Context(), "render index", logging.Err(err))
 		}
 	})
 
-	r.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
+	router.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
 		var version string
 		if err := d.DB.Read.QueryRowContext(r.Context(), "SELECT sqlite_version()").Scan(&version); err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
@@ -45,7 +45,7 @@ func routes(d routesDeps) http.Handler {
 		}
 	})
 
-	return r
+	return router
 }
 
 // httpService runs the HTTP server as a service. Start listens before it
