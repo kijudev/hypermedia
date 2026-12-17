@@ -15,11 +15,11 @@ type Clock interface {
 
 ```go
 // app
-svc := auth.NewService(repo, hasher, clock.System{}, opts)
+svc := auth.New(auth.Options{DB: db, Passwords: pw, Clock: clock.System{}})
 
 // test
 c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-svc := auth.NewService(repo, hasher, c, opts)
+svc := auth.New(auth.Options{DB: db, Passwords: pw, Clock: c})
 c.Advance(8 * 24 * time.Hour) // session is now past its idle timeout
 ```
 

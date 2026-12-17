@@ -10,6 +10,7 @@ import (
 	"hypermedia/pkg/env"
 	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/logging"
+	"hypermedia/pkg/run"
 	"hypermedia/pkg/secure"
 )
 
@@ -76,7 +77,7 @@ func loadConfig() (Config, error) {
 
 	cfg := Config{
 		Mode:            mode,
-		ShutdownTimeout: src.Duration("SHUTDOWN_TIMEOUT", defaultShutdownTimeout),
+		ShutdownTimeout: src.Duration("SHUTDOWN_TIMEOUT", run.DefaultShutdownTimeout),
 		Server:          ServerConfig{Addr: src.String("SERVER_ADDR", defaultServerAddr)},
 		DB:              DBConfig{Path: src.String("DB_PATH", defaultDBPath)},
 		Log:             loadLog(src, mode),

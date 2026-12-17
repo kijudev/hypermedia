@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"hypermedia/pkg/dbtx"
+	"hypermedia/pkg/sqlite"
 )
 
 // scheduleRecurring makes sure every recurring job has a run waiting.
@@ -27,7 +27,7 @@ func (q *Queue) scheduleRecurring(ctx context.Context) error {
 }
 
 // next schedules the following run of kind if it is recurring.
-func (q *Queue) next(ctx context.Context, db dbtx.DBTX, kind string, now time.Time) error {
+func (q *Queue) next(ctx context.Context, db sqlite.DBTX, kind string, now time.Time) error {
 	q.mu.Lock()
 	r, ok := q.every[kind]
 	q.mu.Unlock()
@@ -40,7 +40,7 @@ func (q *Queue) next(ctx context.Context, db dbtx.DBTX, kind string, now time.Ti
 }
 
 // scheduleNext enqueues a run at runAt unless one is already waiting.
-func (q *Queue) scheduleNext(ctx context.Context, db dbtx.DBTX, r recurring, runAt time.Time) error {
+func (q *Queue) scheduleNext(ctx context.Context, db sqlite.DBTX, r recurring, runAt time.Time) error {
 	payload, err := json.Marshal(r.job)
 	if err != nil {
 		return err

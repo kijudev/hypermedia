@@ -45,9 +45,8 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 		KeepFailed: cfg.Jobs.KeepFailed,
 	})
 
-	a.Auth = auth.NewService(auth.Options{
-		DB:   db,
-		Repo: auth.NewSQLiteRepo(db.Conn()),
+	a.Auth = auth.New(auth.Options{
+		DB: db,
 		Passwords: secure.NewPasswords(secure.PasswordOptions{
 			Memory:  cfg.Auth.Argon2Memory,
 			Time:    cfg.Auth.Argon2Time,
@@ -92,8 +91,8 @@ func (a *App) migrate(ctx context.Context) error {
 
 func (a *App) migrations() []migrate.Module {
 	return []migrate.Module{
-		{Name: "jobs", FS: jobs.Migrations},
-		{Name: "auth", FS: auth.Migrations},
+		jobs.Migrations,
+		auth.Migrations,
 	}
 }
 

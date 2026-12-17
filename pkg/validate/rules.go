@@ -35,20 +35,20 @@ func (v *Validator) String(field, value string) *StringField {
 }
 
 func (s *StringField) Required() *StringField {
-	s.check(false, s.value != "", "required")
+	s.check(false, s.value != "", CodeRequired)
 
 	return s
 }
 
 // MinLen and MaxLen count characters (runes), not bytes.
 func (s *StringField) MinLen(n int) *StringField {
-	s.check(s.value == "", utf8.RuneCountInString(s.value) >= n, "min_len", "min", n)
+	s.check(s.value == "", utf8.RuneCountInString(s.value) >= n, CodeMinLen, "min", n)
 
 	return s
 }
 
 func (s *StringField) MaxLen(n int) *StringField {
-	s.check(s.value == "", utf8.RuneCountInString(s.value) <= n, "max_len", "max", n)
+	s.check(s.value == "", utf8.RuneCountInString(s.value) <= n, CodeMaxLen, "max", n)
 
 	return s
 }
@@ -56,13 +56,13 @@ func (s *StringField) MaxLen(n int) *StringField {
 // Email accepts a bare address like "a@b.c", not "Name <a@b.c>".
 func (s *StringField) Email() *StringField {
 	addr, err := mail.ParseAddress(s.value)
-	s.check(s.value == "", err == nil && addr.Address == s.value, "email")
+	s.check(s.value == "", err == nil && addr.Address == s.value, CodeEmail)
 
 	return s
 }
 
 func (s *StringField) OneOf(allowed ...string) *StringField {
-	s.check(s.value == "", slices.Contains(allowed, s.value), "one_of", "allowed", allowed)
+	s.check(s.value == "", slices.Contains(allowed, s.value), CodeOneOf, "allowed", allowed)
 
 	return s
 }
@@ -96,13 +96,13 @@ func Number[T Numeric](v *Validator, field string, value T) *NumberField[T] {
 }
 
 func (n *NumberField[T]) Min(m T) *NumberField[T] {
-	n.check(false, n.value >= m, "min", "min", m)
+	n.check(false, n.value >= m, CodeMin, "min", m)
 
 	return n
 }
 
 func (n *NumberField[T]) Max(m T) *NumberField[T] {
-	n.check(false, n.value <= m, "max", "max", m)
+	n.check(false, n.value <= m, CodeMax, "max", m)
 
 	return n
 }
@@ -124,19 +124,19 @@ func Slice[T any](v *Validator, field string, value []T) *SliceField[T] {
 }
 
 func (s *SliceField[T]) Required() *SliceField[T] {
-	s.check(false, len(s.value) > 0, "required")
+	s.check(false, len(s.value) > 0, CodeRequired)
 
 	return s
 }
 
 func (s *SliceField[T]) MinLen(n int) *SliceField[T] {
-	s.check(len(s.value) == 0, len(s.value) >= n, "min_items", "min", n)
+	s.check(len(s.value) == 0, len(s.value) >= n, CodeMinItems, "min", n)
 
 	return s
 }
 
 func (s *SliceField[T]) MaxLen(n int) *SliceField[T] {
-	s.check(len(s.value) == 0, len(s.value) <= n, "max_items", "max", n)
+	s.check(len(s.value) == 0, len(s.value) <= n, CodeMaxItems, "max", n)
 
 	return s
 }

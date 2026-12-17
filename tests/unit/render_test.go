@@ -1,0 +1,148 @@
+package unit
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/a-h/templ"
+
+	"hypermedia/pkg/apperr"
+	"hypermedia/pkg/secure"
+	"hypermedia/pkg/validate"
+	"hypermedia/pkg/web"
+)
+
+// testErrorPage renders "<status>: <message>" as the HTML error page.
+func testErrorPage(status int, message, _ string) templ.Component {
+	return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
+		_, err := fmt.Fprintf(w, "%d: %s", status, message)
+
+		return err
+	})
+}
+
+func newRenderer() *web.Renderer {
+	return web.NewRenderer(web.RendererOptions{ErrorPage: testErrorPage, Logger: quietLog()})
+}
+
+func datastarRequest(method, target string) *http.Request {
+	r := httptest.NewRequest(method, target, nil)
+	r.Header.Set("Datastar-Request", "true")
+
+	return r
+}
+
+func TestRendererErrorForEachClient(t *testing.T) {
+	rn := newRenderer()
+	invalid := apperr.Invalid("Fix it.", apperr.Field("email", validate.CodeTaken))
+
+	// Datastar: 200 with patches for the form slot and the field slot.
+	rec := httptest.NewRecorder()
+	rn.Error(rec, datastarRequest(http.MethodPost, "/"), invalid)
+
+	body := rec.Body.String()
+	for _, want := range []string{`id="form-error"`, "Fix it.", `id="` + web.FieldErrorID("email") + `"`, "This is already taken."} {
+		if !strings.Contains(body, want) {
+			t.Errorf("datastar patch lacks %q:\n%s", want, body)
+		}
+	}
+
+	if rec.Code != http.StatusOK {
+		t.Errorf("datastar status %d, want 200", rec.Code)
+	}
+
+	// Browser: real status and the error page.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set("Accept", "text/html")
+
+	rec = httptest.NewRecorder()
+	rn.Error(rec, r, apperr.NotFound("Gone."))
+
+	if rec.Code != http.StatusNotFound || rec.Body.String() != "404: Gone." {
+		t.Errorf("html: %d %q", rec.Code, rec.Body.String())
+	}
+
+	// Anything else: JSON.
+	rec = httptest.NewRecorder()
+	rn.Error(rec, httptest.NewRequest(http.MethodGet, "/", nil), invalid)
+
+	if rec.Code != http.StatusUnprocessableEntity || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
+		t.Errorf("json: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
+
+func TestRendererRedirect(t *testing.T) {
+	rn := newRenderer()
+
+	rec := httptest.NewRecorder()
+	rn.Redirect(rec, httptest.NewRequest(http.MethodPost, "/login", nil), "/")
+
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+		t.Errorf("plain: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	rec = httptest.NewRecorder()
+	rn.Redirect(rec, datastarRequest(http.MethodPost, "/login"), "/")
+
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "window.location") {
+		t.Errorf("datastar: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestEveryFieldCodeHasAMessage(t *testing.T) {
+	codes := []string{
+		validate.CodeRequired, validate.CodeMinLen, validate.CodeMaxLen, validate.CodeEmail,
+		validate.CodeOneOf, validate.CodeMin, validate.CodeMax, validate.CodeMinItems,
+		validate.CodeMaxItems, validate.CodeTaken, validate.CodeIncorrect,
+		secure.CodeCommonPassword, secure.CodeContainsEmail,
+	}
+
+	fallback := web.FieldMessage(apperr.Field("x", "no_such_code"))
+
+	for _, code := range codes {
+		if msg := web.FieldMessage(apperr.Field("x", code, "min", 1, "max", 2, "allowed", []string{"a"})); msg == fallback {
+			t.Errorf("code %q has no message", code)
+		}
+	}
+}
+
+func TestServerStartsAndShutsDown(t *testing.T) {
+	ctx := t.Context()
+
+	srv := web.NewServer(web.ServerOptions{
+		Addr:    "127.0.0.1:0",
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok") }),
+		Logger:  quietLog(),
+	})
+
+	if err := srv.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := http.Get("http://" + srv.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+
+	if string(body) != "ok" {
+		t.Errorf("body %q", body)
+	}
+
+	// A taken port fails Start, not later.
+	taken := web.NewServer(web.ServerOptions{Addr: srv.Addr().String(), Handler: http.NotFoundHandler(), Logger: quietLog()})
+	if err := taken.Start(ctx); err == nil {
+		t.Error("Start on a taken port should fail")
+	}
+
+	if err := srv.Shutdown(ctx); err != nil {
+		t.Errorf("shutdown: %v", err)
+	}
+}

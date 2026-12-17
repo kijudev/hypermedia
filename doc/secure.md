@@ -94,12 +94,12 @@ code, params := secure.CheckPassword(in.Password, in.Email)
 v.Check(code == "", "password", code, params...)
 ```
 
-| Code             | Params | When                                                                   |
-| ---------------- | ------ | ---------------------------------------------------------------------- |
-| `min_len`        | `min`  | fewer than 8 characters (`PasswordMinLen`)                             |
-| `max_len`        | `max`  | more than 256 characters (`PasswordMaxLen`), keeps hashing cheap       |
-| `common`         |        | in the embedded blocklist, case-insensitive                            |
-| `contains_email` |        | contains the email's local part (checked when it is 3+ characters)     |
+| Code                                     | Params | When                                                               |
+| ---------------------------------------- | ------ | ------------------------------------------------------------------ |
+| `validate.CodeMinLen` (`min_len`)        | `min`  | fewer than 8 characters (`PasswordMinLen`)                         |
+| `validate.CodeMaxLen` (`max_len`)        | `max`  | more than 256 characters (`PasswordMaxLen`), keeps hashing cheap   |
+| `CodeCommonPassword` (`common`)          |        | in the embedded blocklist, case-insensitive                        |
+| `CodeContainsEmail` (`contains_email`)   |        | contains the email's local part (checked when it is 3+ characters) |
 
 The blocklist is `common_passwords.txt`: the SecLists 10k most common passwords (MIT), keeping only those of 8+ characters (shorter ones already fail `min_len`), lowercased. Replace the file to change it.
 

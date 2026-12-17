@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/secure"
+	"hypermedia/pkg/sqlite"
 )
 
 // All SQL of the package lives here. Outcome updates check the attempt
@@ -94,7 +94,7 @@ const (
 
 // insertJob stores a job and returns its ID; with a unique key that is
 // taken, it returns the ID of the job holding it.
-func insertJob(ctx context.Context, db dbtx.DBTX, j newJob) (string, error) {
+func insertJob(ctx context.Context, db sqlite.DBTX, j newJob) (string, error) {
 	var unique any
 	if j.unique != "" {
 		unique = j.unique
@@ -121,7 +121,7 @@ func insertJob(ctx context.Context, db dbtx.DBTX, j newJob) (string, error) {
 }
 
 // claimJob takes the next due job of one of kinds, or returns nil.
-func claimJob(ctx context.Context, db dbtx.DBTX, kinds []string, now, lease time.Time) (*claimed, error) {
+func claimJob(ctx context.Context, db sqlite.DBTX, kinds []string, now, lease time.Time) (*claimed, error) {
 	args := append([]any{lease.Unix(), now.Unix(), now.Unix()}, kindArgs(kinds)...)
 
 	var j claimed
@@ -143,7 +143,7 @@ func claimJob(ctx context.Context, db dbtx.DBTX, kinds []string, now, lease time
 }
 
 // failLostJobs fails jobs of kinds whose worker died on their last attempt.
-func failLostJobs(ctx context.Context, db dbtx.DBTX, kinds []string, now time.Time) ([]lost, error) {
+func failLostJobs(ctx context.Context, db sqlite.DBTX, kinds []string, now time.Time) ([]lost, error) {
 	args := append([]any{errWorkerLost, now.Unix(), now.Unix()}, kindArgs(kinds)...)
 
 	rows, err := db.QueryContext(ctx, fmt.Sprintf(queryFailLost, inList(len(kinds))), args...)
@@ -167,26 +167,26 @@ func failLostJobs(ctx context.Context, db dbtx.DBTX, kinds []string, now time.Ti
 	return out, rows.Err()
 }
 
-func markDone(ctx context.Context, db dbtx.DBTX, j *claimed, now time.Time) (bool, error) {
+func markDone(ctx context.Context, db sqlite.DBTX, j *claimed, now time.Time) (bool, error) {
 	return outcome(ctx, db, queryDone, now.Unix(), j.id, j.attempt)
 }
 
-func markFailed(ctx context.Context, db dbtx.DBTX, j *claimed, cause error, now time.Time) (bool, error) {
+func markFailed(ctx context.Context, db sqlite.DBTX, j *claimed, cause error, now time.Time) (bool, error) {
 	return outcome(ctx, db, queryFailed, cause.Error(), now.Unix(), j.id, j.attempt)
 }
 
-func markRetry(ctx context.Context, db dbtx.DBTX, j *claimed, cause error, runAt time.Time) (bool, error) {
+func markRetry(ctx context.Context, db sqlite.DBTX, j *claimed, cause error, runAt time.Time) (bool, error) {
 	return outcome(ctx, db, queryRetry, cause.Error(), runAt.Unix(), j.id, j.attempt)
 }
 
 // markReleased puts a job back without using up its attempt.
-func markReleased(ctx context.Context, db dbtx.DBTX, j *claimed, now time.Time) (bool, error) {
+func markReleased(ctx context.Context, db sqlite.DBTX, j *claimed, now time.Time) (bool, error) {
 	return outcome(ctx, db, queryRelease, now.Unix(), j.id, j.attempt)
 }
 
 // outcome runs an outcome update and reports whether this run still owned
 // the job.
-func outcome(ctx context.Context, db dbtx.DBTX, query string, args ...any) (bool, error) {
+func outcome(ctx context.Context, db sqlite.DBTX, query string, args ...any) (bool, error) {
 	res, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return false, err
@@ -197,7 +197,7 @@ func outcome(ctx context.Context, db dbtx.DBTX, query string, args ...any) (bool
 	return n == 1, err
 }
 
-func deleteFinished(ctx context.Context, db dbtx.DBTX, doneBefore, failedBefore time.Time) (int64, error) {
+func deleteFinished(ctx context.Context, db sqlite.DBTX, doneBefore, failedBefore time.Time) (int64, error) {
 	res, err := db.ExecContext(ctx, queryDeleteFinished, doneBefore.Unix(), failedBefore.Unix())
 	if err != nil {
 		return 0, err

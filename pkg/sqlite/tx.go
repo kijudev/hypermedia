@@ -1,15 +1,4 @@
-// Package dbtx lets services run several repositories in one transaction
-// while the repositories stay unaware of it.
-//
-// A repository holds a Conn and has a WithTx method returning a copy bound to
-// a transaction. A service opens the transaction with a Transactor and binds
-// the repositories it needs:
-//
-//	err := s.db.Tx(ctx, func(tx dbtx.DBTX) error {
-//		users := s.users.WithTx(tx)
-//		...
-//	})
-package dbtx
+package sqlite
 
 import (
 	"context"
@@ -25,12 +14,6 @@ type DBTX interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// Transactor runs fn in a transaction: rollback on error or panic, commit
-// otherwise. Transactions don't nest: don't call Tx inside fn.
-type Transactor interface {
-	Tx(ctx context.Context, fn func(tx DBTX) error) error
-}
-
 // Conn is what a repository holds: reads go to Read, writes to Write.
 type Conn struct {
 	Read  DBTX
@@ -43,8 +26,9 @@ func (c Conn) WithTx(tx DBTX) Conn {
 	return Conn{Read: tx, Write: tx}
 }
 
-// Run implements Transactor.Tx for a *sql.DB.
-func Run(ctx context.Context, db *sql.DB, fn func(tx DBTX) error) error {
+// runTx runs fn in a transaction on db: rollback on error or panic, commit
+// otherwise.
+func runTx(ctx context.Context, db *sql.DB, fn func(tx DBTX) error) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

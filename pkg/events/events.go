@@ -27,6 +27,7 @@ import (
 
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/msg"
+	"hypermedia/pkg/run"
 )
 
 // ErrClosed is returned by Publish once the bus is shutting down.
@@ -217,7 +218,7 @@ func (b *Bus) Shutdown(ctx context.Context) error {
 	b.inflight.Wait()
 	close(b.sealed)
 
-	err := wait(ctx, &b.wg)
+	err := run.Wait(ctx, &b.wg)
 	if err != nil {
 		b.log.WarnContext(ctx, "drain timed out; handlers were cancelled")
 	}
@@ -230,22 +231,6 @@ func (b *Bus) Shutdown(ctx context.Context) error {
 	}
 
 	return err
-}
-
-// wait waits for wg until ctx ends.
-func wait(ctx context.Context, wg *sync.WaitGroup) error {
-	finished := make(chan struct{})
-	go func() {
-		wg.Wait()
-		close(finished)
-	}()
-
-	select {
-	case <-finished:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
 
 // work handles h's events in order until the bus is sealed, then drains.

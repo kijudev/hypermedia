@@ -1,12 +1,16 @@
-// Package web holds HTTP middleware that knows nothing about the app:
-// request IDs, access logs, panic recovery, security headers and body
-// limits. Each one is a plain func(http.Handler) http.Handler, so it fits
-// chi's r.Use and net/http alike.
+// Package web is the HTTP layer that knows nothing about the app:
+// middleware (request IDs, access logs, panic recovery, security headers,
+// body limits), the error-to-HTTP mapping, a Renderer for pages, Datastar
+// patches, redirects and errors, and the HTTP Server. Middleware are plain
+// func(http.Handler) http.Handler, so they fit chi's r.Use and net/http
+// alike.
+//
+//	rn := web.NewRenderer(web.RendererOptions{ErrorPage: errorPage})
 //
 //	r.Use(
 //		web.RequestID,
 //		web.AccessLog(log),
-//		web.Recover(log, renderError),
+//		web.Recover(log, rn.Error),
 //		http.NewCrossOriginProtection().Handler,
 //		web.SecureHeaders,
 //		web.MaxBody(web.DefaultMaxBody),

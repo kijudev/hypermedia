@@ -8,7 +8,7 @@ Read [doc/README.md](doc/README.md) first. It indexes one short page per package
 
 ## Layout
 
-- `cmd/web/` - the app, one flat `package main`: `main.go` (what runs in which order; the `service` interface and `run`: start, signals, shutdown), `app.go` (wiring; modules plug in at the bottom: migrations, handlers), `http.go` (chi routes and the HTTP service), `config.go` (settings), `*.templ` (views)
+- `cmd/web/` - the app, one flat `package main`: `main.go` (what runs in which order, via `run.Run`), `app.go` (wiring; modules plug in at the bottom: migrations, handlers), `routes.go` (chi routes), `config.go` (settings), `*.templ` (views)
 - `pkg/` - reusable code; most of the template lives here; never imports `cmd/`
 - `tests/` - tests, outside the source tree
 - `doc/` - package docs
@@ -27,9 +27,9 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Minimal dependencies: prefer a small piece of own code in `pkg/` over a library.
 - Explicit over magic: no reflection-driven config, no globals; pass dependencies down from `main`.
 - A package's constructor takes one `Options` struct holding its dependencies (DB, logger, clock) and settings: `jobs.New(jobs.Options{DB: db, Logger: ...})`. The app's `Config` holds plain values and never embeds a package's `Options`; wiring copies them over.
-- Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in `web.Status`; handlers pass any error to the app's error renderer (doc/web.md).
-- Database: repositories hold a `dbtx.Conn` and have `WithTx`; services own transactions via `Tx` (doc/dbtx.md). Each module embeds its own goose migrations (doc/migrate.md).
-- Logging: services get `logging.Module(logger, "name")` in their constructor and always use the `*Context` methods (request attributes travel in ctx); `logging.Trace` for TRACE; errors via `logging.Err(err)`; never log secrets (doc/logging.md). Long-running parts implement `Start(ctx) error` and `Shutdown(ctx) error` (the `service` interface in `cmd/web/main.go`); `main.go` lists them after what they use, `run` starts them in order and shuts them down in reverse, sharing one `ShutdownTimeout`. A service that fails while running calls `fail(err)` (`context.WithCancelCause`) to trigger shutdown.
+- Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in `web.Status`; handlers write responses through `web.Renderer` and pass it any error (`rn.Error`, doc/web.md). Field error codes are constants (`validate.Code*`), with English text in `web.FieldMessage`.
+- Database: modules take the `*sqlite.DB`; their repositories are unexported, hold a `sqlite.Conn` and have `WithTx`; services own transactions via `db.Tx` (doc/sqlite.md). Each module embeds its own goose migrations and exports them as a named `migrate.Module` (doc/migrate.md).
+- Logging: services get `logging.Module(logger, "name")` in their constructor and always use the `*Context` methods (request attributes travel in ctx); `logging.Trace` for TRACE; errors via `logging.Err(err)`; never log secrets (doc/logging.md). Long-running parts implement `run.Service` (`Start(ctx) error`, `Shutdown(ctx) error`, doc/run.md); `main.go` lists them after what they use, `run.Run` starts them in order and shuts them down in reverse, sharing one `ShutdownTimeout`. A service that fails while running calls `fail(err)` (`context.WithCancelCause`) to trigger shutdown.
 - Events and jobs are `msg.Message`s with a stable `Kind()` (`module.snake_case`); both register with `Handle(x, "name", fn)` (doc/msg.md).
 - Events (`pkg/events`) are in-memory and lost on a crash: handlers for important work only enqueue a job (doc/events.md).
 - Jobs (`pkg/jobs`) run at least once: handlers must be safe to repeat; job kinds are stable strings; enqueue with `WithTx` next to the business write (doc/jobs.md).

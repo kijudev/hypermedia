@@ -2,28 +2,7 @@ package main
 
 import "strconv"
 
-// fieldError is the error slot of one input: put it next to the input whose
-// name is field. Error responses fill it; the next response clears it.
-templ fieldError(field string) {
-	@errorSlot(fieldErrorID(field), "")
-}
-
-// formError is the slot for a form's overall message (or any error of a
-// Datastar action on the page). One per page.
-templ formError() {
-	@errorSlot(formErrorID, "")
-}
-
-// errorSlot renders a slot, filled when text isn't empty. Patches replace it
-// by id, so it keeps its class and stays a target for the next response.
-templ errorSlot(id, text string) {
-	<p id={ id } class={ errorSlotClass } aria-live="polite">
-		if text != "" {
-			<span>{ text }</span>
-		}
-	</p>
-}
-
+// errorPage is the HTML page web.Renderer shows browsers for an error.
 templ errorPage(status int, message, requestID string) {
 	@layout(strconv.Itoa(status) + " - hypermedia") {
 		<section class="card">

@@ -29,7 +29,7 @@ A service gets its logger in the constructor, scoped to its module, and always l
 
 ```go
 // wiring (cmd/web/app.go)
-svc := auth.NewService(repo, logging.Module(logger, "auth"))
+svc := auth.New(auth.Options{DB: db, Passwords: pw, Logger: logging.Module(logger, "auth")})
 
 // service
 func (s *Service) Login(ctx context.Context, email, pw string) (...) {

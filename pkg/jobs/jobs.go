@@ -25,16 +25,20 @@ import (
 	"time"
 
 	"hypermedia/pkg/clock"
-	"hypermedia/pkg/dbtx"
+	"hypermedia/pkg/migrate"
 	"hypermedia/pkg/msg"
+	"hypermedia/pkg/sqlite"
 )
 
 //go:embed migrations/*.sql
-var Migrations embed.FS
+var migrations embed.FS
+
+// Migrations creates the jobs table; apply it with migrate.Up.
+var Migrations = migrate.Module{Name: "jobs", FS: migrations}
 
 // Options holds a Queue's dependencies and settings.
 type Options struct {
-	DB DB // required
+	DB *sqlite.DB // required
 
 	// Zero values get the defaults noted.
 	Workers      int           // goroutines running jobs; DefaultWorkers
@@ -83,23 +87,17 @@ func (o Options) withDefaults() Options {
 	return o
 }
 
-// DB is the database a Queue uses; *sqlite.DB satisfies it.
-type DB interface {
-	Conn() dbtx.Conn
-	dbtx.Transactor
-}
-
 // Queue enqueues jobs and, between Start and Shutdown, works on them.
 // Register handlers and recurring jobs before Start.
 type Queue struct {
 	*core
-	conn dbtx.Conn
+	conn sqlite.Conn
 	inTx bool
 }
 
 // core is what every copy of a Queue (see WithTx) shares.
 type core struct {
-	db   DB
+	db   *sqlite.DB
 	opts Options
 	log  *slog.Logger
 
@@ -196,7 +194,7 @@ func Every(q *Queue, interval time.Duration, job msg.Message) {
 
 // WithTx returns a Queue whose Enqueue writes in tx, so the job exists only
 // if the transaction commits. Workers pick it up on their next poll.
-func (q *Queue) WithTx(tx dbtx.DBTX) *Queue {
+func (q *Queue) WithTx(tx sqlite.DBTX) *Queue {
 	return &Queue{core: q.core, conn: q.conn.WithTx(tx), inTx: true}
 }
 

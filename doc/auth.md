@@ -1,19 +1,18 @@
 # auth
 
-`pkg/auth` is email and password login with server-side sessions: types, `Service`, the `Repository` interface, the SQLite repository and migrations in one package. Passwords use [secure](secure.md) (Argon2id and the policy).
+`pkg/auth` is email and password login with server-side sessions: types, `Service`, its (unexported) SQLite repository and migrations in one package. Passwords use [secure](secure.md) (Argon2id and the policy).
 
 ## Setup
 
 ```go
-svc := auth.NewService(auth.Options{
-	DB:        db,                             // dbtx.Transactor; required
-	Repo:      auth.NewSQLiteRepo(db.Conn()),  // required
+svc := auth.New(auth.Options{
+	DB:        db,                             // *sqlite.DB; required
 	Passwords: secure.NewPasswords(opts),      // auth.Hasher; required
 	Publisher: bus,                            // auth.Publisher; events are dropped if nil
 	Logger:    logging.Module(logger, "auth"),
 })
 
-migrate.Module{Name: "auth", FS: auth.Migrations}
+auth.Migrations // a migrate.Module, for migrate.Up
 
 // expired sessions: the app registers the job, so auth doesn't import jobs
 jobs.Handle(q, "sweep-sessions", func(ctx context.Context, _ auth.SweepSessions) error {
@@ -92,19 +91,34 @@ Published after the change is committed. If publishing fails (the bus is shuttin
 
 `sessions`: `id` (`ses_...`), `token_hash` (unique), `user_id` (cascade on user delete), `created_at`, `last_seen_at`, `expires_at`, `user_agent`, `ip`. Times are Unix seconds.
 
-## In the app
+## HTTP: `pkg/auth/authweb`
 
-`cmd/web` wires auth to HTTP:
+A subpackage, so `auth` stays free of `net/http` and [web](web.md) stays free of `auth`.
 
-| File            | Has                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| `session.go`    | the `__Host-session` cookie, `loadSession` middleware, `currentUser(ctx)`, `requestMeta`, `redirect` |
-| `auth.go`       | `GET`/`POST /login`, `GET`/`POST /register`, `POST /logout`                               |
-| `auth.templ`    | login and register pages, the `field` component (label, input, error slot)                |
+```go
+sessions := authweb.New(authweb.Options{Auth: svc, Renderer: rn})
+
+router.Use(sessions.Load)                         // current user, if any
+router.With(sessions.RequireUser).Get("/account", ...)  // else redirect to LoginPath
+router.With(sessions.RequireGuest).Get("/login", ...)   // else redirect to HomePath
+
+in, err := svc.Login(ctx, email, password, authweb.MetaFrom(r))
+authweb.SetCookie(w, in)
+```
+
+| Name                          | Does                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------- |
+| `sessions.Load`               | authenticates the cookie, puts user and session in the context; a dead cookie is cleared and the request goes on anonymous; other errors go to `rn.Error` |
+| `sessions.RequireUser`        | anonymous requests are redirected to `LoginPath` (`/login`); needs `Load` before it       |
+| `sessions.RequireGuest`       | logged-in users are redirected to `HomePath` (`/`); for the login and register pages      |
+| `CurrentUser(ctx)`            | `(auth.User, ok)`, in handlers and templates                                              |
+| `CurrentSession(ctx)`         | `(auth.Session, ok)`, e.g. for `ChangePassword` or marking the current session            |
+| `SetCookie(w, in)`, `ClearCookie(w)`, `Token(r)` | the session cookie                                                     |
+| `MetaFrom(r)`                 | `auth.Meta`: `IP` is `RemoteAddr` (the direct peer, a proxy if there is one), `UserAgent` |
 
 - **Cookie:** `__Host-session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, expires with its session (`MaxAge` = `ExpiresAt - CreatedAt`, so the client clock doesn't matter). The `__Host-` prefix stops subdomains from setting it. Browsers treat `http://localhost` as secure, so dev works without TLS.
-- **`loadSession`** runs on page routes and the 404 handler, not on `/static/*` (no database lookups for assets): it authenticates the cookie and puts the user and session in the context. A cookie that no longer works is cleared and the request continues anonymous. Read it anywhere, templates included: `u, sess, ok := currentUser(ctx)`.
-- **Forms** post with Datastar (`data-on:submit="@post('/login', {contentType: 'form'})"`) and still work as plain HTML forms without JavaScript. Errors land in the error slots ([web.md](web.md#errors)); success sets the cookie and redirects home.
-- **Meta:** `IP` is `RemoteAddr` (the direct peer, a proxy if there is one); `UserAgent` from the header.
-- Logged-in users visiting `/login` or `/register` are sent home.
+- **Where `Load` runs:** in `cmd/web`, on page routes and the 404 handler, not on `/static/*` (no database lookups for assets).
 
+## In the app
+
+`cmd/web/auth.go` has `GET`/`POST /login`, `GET`/`POST /register` and `POST /logout`; `auth.templ` the pages, `components.templ` the `field` component (label, input, error slot). Forms post with Datastar (`data-on:submit="@post('/login', {contentType: 'form'})"`) and still work as plain HTML forms without JavaScript. Errors land in the error slots ([web.md](web.md#errors)); success sets the cookie and redirects home.

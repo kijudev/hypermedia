@@ -5,7 +5,7 @@
 // Services get a *slog.Logger in their constructor, scoped with Module, and
 // always log with the *Context methods so request attributes are included:
 //
-//	svc := auth.NewService(repo, logging.Module(logger, "auth"))
+//	svc := auth.New(auth.Options{DB: db, Passwords: pw, Logger: logging.Module(logger, "auth")})
 //	s.log.InfoContext(ctx, "login", "user", u.ID)
 package logging
 

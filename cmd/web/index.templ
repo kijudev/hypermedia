@@ -1,42 +1,14 @@
 package main
 
-// layout is the page shell: head, styles and Datastar.
-templ layout(title string) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>{ title }</title>
-			<script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.5/bundles/datastar.js"></script>
-			<link rel="stylesheet" href="/static/style.css"/>
-		</head>
-		<body>
-			<header class="site">
-				<a href="/" class="brand">hypermedia</a>
-				<nav>
-					if u, _, ok := currentUser(ctx); ok {
-						<span>{ u.Email }</span>
-						<form method="post" action="/logout" data-on:submit="@post('/logout', {contentType: 'form'})">
-							<button type="submit" class="link">Log out</button>
-						</form>
-					} else {
-						<a href="/login">Log in</a>
-						<a href="/register">Register</a>
-					}
-				</nav>
-			</header>
-			<main>
-				{ children... }
-			</main>
-		</body>
-	</html>
-}
+import (
+	"hypermedia/pkg/auth/authweb"
+	"hypermedia/pkg/web"
+)
 
 templ index() {
 	@layout("hypermedia") {
 		<section class="card">
-			if u, _, ok := currentUser(ctx); ok {
+			if u, ok := authweb.CurrentUser(ctx); ok {
 				<h1>Welcome back</h1>
 				<p>You are logged in as { u.Email }.</p>
 			} else {
@@ -45,7 +17,7 @@ templ index() {
 			}
 			<button data-on:click="@get('/hello')">Ping server</button>
 			<p id="hello"></p>
-			@formError()
+			@web.FormError()
 		</section>
 	}
 }

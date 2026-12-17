@@ -1,8 +1,7 @@
 // Package auth is email and password login with server-side sessions.
 //
-//	svc := auth.NewService(auth.Options{
-//		DB:        db,                             // dbtx.Transactor
-//		Repo:      auth.NewSQLiteRepo(db.Conn()),
+//	svc := auth.New(auth.Options{
+//		DB:        db, // *sqlite.DB
 //		Passwords: secure.NewPasswords(secure.PasswordOptions{}),
 //		Publisher: bus,
 //	})
@@ -22,15 +21,19 @@ import (
 	"errors"
 	"time"
 
-	"hypermedia/pkg/dbtx"
+	"hypermedia/pkg/migrate"
 	"hypermedia/pkg/msg"
 )
 
 //go:embed migrations/*.sql
-var Migrations embed.FS
+var migrations embed.FS
 
-// ErrNotFound is what a Repository returns when a lookup finds nothing.
-var ErrNotFound = errors.New("auth: not found")
+// Migrations creates the users and sessions tables; apply it with
+// migrate.Up.
+var Migrations = migrate.Module{Name: "auth", FS: migrations}
+
+// errNotFound is what the repository returns when a lookup finds nothing.
+var errNotFound = errors.New("auth: not found")
 
 type User struct {
 	ID        string // usr_...
@@ -96,38 +99,4 @@ type Hasher interface {
 // Publisher announces events; *events.Bus is one.
 type Publisher interface {
 	Publish(ctx context.Context, e msg.Message) error
-}
-
-// Repository stores users and sessions. Lookups that find nothing return
-// ErrNotFound. Times are stored to the second.
-type Repository interface {
-	WithTx(tx dbtx.DBTX) Repository
-
-	EmailTaken(ctx context.Context, email string) (bool, error)
-	CreateUser(ctx context.Context, u User, passwordHash string) error
-	UserByEmail(ctx context.Context, email string) (u User, passwordHash string, err error)
-	UserByID(ctx context.Context, id string) (u User, passwordHash string, err error)
-	UpdatePassword(ctx context.Context, userID, passwordHash string, now time.Time) error
-
-	CreateSession(ctx context.Context, s Session, tokenHash []byte) error
-	SessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)
-	UserSessions(ctx context.Context, userID string) ([]Session, error) // most recently seen first
-	TouchSession(ctx context.Context, id string, now time.Time) error
-
-	DeleteSession(ctx context.Context, id string) error
-	DeleteSessionByTokenHash(ctx context.Context, tokenHash []byte) error
-
-	// DeleteUserSession deletes one session only if it belongs to userID.
-	DeleteUserSession(ctx context.Context, userID, id string) (deleted bool, err error)
-
-	// DeleteUserSessions deletes all of a user's sessions except exceptID
-	// ("" deletes all).
-	DeleteUserSessions(ctx context.Context, userID, exceptID string) error
-
-	// TrimSessions keeps a user's keep most recently seen sessions.
-	TrimSessions(ctx context.Context, userID string, keep int) error
-
-	// DeleteExpiredSessions deletes sessions past expires_at or last seen
-	// before idleCutoff.
-	DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) (int64, error)
 }

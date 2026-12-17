@@ -40,17 +40,23 @@ v.Check(in.Password == in.Confirm, "confirm", "must_match")            // across
 
 ## Codes
 
-| Code        | Params    | From                                 |
-| ----------- | --------- | ------------------------------------ |
-| `required`  |           | `String.Required`, `Slice.Required`  |
-| `min_len`   | `min`     | `String.MinLen`                      |
-| `max_len`   | `max`     | `String.MaxLen`                      |
-| `email`     |           | `String.Email`                       |
-| `one_of`    | `allowed` | `String.OneOf`                       |
-| `min`       | `min`     | `Number.Min`                         |
-| `max`       | `max`     | `Number.Max`                         |
-| `min_items` | `min`     | `Slice.MinLen`                       |
-| `max_items` | `max`     | `Slice.MaxLen`                       |
+Use the constants, never the strings: a typo would only show up as a generic message.
+
+| Constant        | Code        | Params    | From                                 |
+| --------------- | ----------- | --------- | ------------------------------------ |
+| `CodeRequired`  | `required`  |           | `String.Required`, `Slice.Required`  |
+| `CodeMinLen`    | `min_len`   | `min`     | `String.MinLen`                      |
+| `CodeMaxLen`    | `max_len`   | `max`     | `String.MaxLen`                      |
+| `CodeEmail`     | `email`     |           | `String.Email`                       |
+| `CodeOneOf`     | `one_of`    | `allowed` | `String.OneOf`                       |
+| `CodeMin`       | `min`       | `min`     | `Number.Min`                         |
+| `CodeMax`       | `max`       | `max`     | `Number.Max`                         |
+| `CodeMinItems`  | `min_items` | `min`     | `Slice.MinLen`                       |
+| `CodeMaxItems`  | `max_items` | `max`     | `Slice.MaxLen`                       |
+| `CodeTaken`     | `taken`     |           | services, e.g. an email in use       |
+| `CodeIncorrect` | `incorrect` |           | services, e.g. a wrong current password |
+
+A new code gets a constant here (or in its package, like `secure.CodeCommonPassword`) and a message in `web.FieldMessage`.
 
 ## Nesting
 

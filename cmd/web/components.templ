@@ -1,0 +1,19 @@
+package main
+
+import "hypermedia/pkg/web"
+
+// field is a labelled input with its error slot.
+templ field(name, label, inputType, autocomplete string) {
+	<div class="field">
+		<label for={ name }>{ label }</label>
+		<input
+			id={ name }
+			name={ name }
+			type={ inputType }
+			autocomplete={ autocomplete }
+			aria-describedby={ web.FieldErrorID(name) }
+			required
+		/>
+		@web.FieldError(name)
+	</div>
+}

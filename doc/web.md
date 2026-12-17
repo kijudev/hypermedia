@@ -1,12 +1,14 @@
 # web
 
-`pkg/web` is HTTP middleware and error-to-HTTP mapping that know nothing about the app. Each one is a plain `func(http.Handler) http.Handler`, so it works with chi's `r.Use` and with `net/http`.
+`pkg/web` is the HTTP layer that knows nothing about the app: middleware, the error-to-HTTP mapping, a `Renderer` for pages, patches, redirects and errors, and the HTTP `Server`.
 
 ```go
+rn := web.NewRenderer(web.RendererOptions{ErrorPage: errorPage, Logger: log})
+
 router.Use(
 	web.RequestID,        // first, so every log line below carries request_id
 	web.AccessLog(log),   // sees the status Recover writes
-	web.Recover(log, renderError), // renderError: the app's error renderer
+	web.Recover(log, rn.Error),
 	http.NewCrossOriginProtection().Handler, // CSRF, from the standard library
 	web.SecureHeaders,
 	web.MaxBody(web.DefaultMaxBody),
@@ -16,6 +18,8 @@ router.Use(
 Order matters: outer ones wrap inner ones. `RequestID` goes first so the access line and any panic log have the ID; `AccessLog` sits outside `Recover` so it logs the 500 that `Recover` writes.
 
 ## Middleware
+
+Each one is a plain `func(http.Handler) http.Handler`, so it works with chi's `r.Use` and with `net/http`.
 
 | Middleware         | Does                                                                                                                         |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -29,7 +33,51 @@ CSRF is Go's `http.CrossOriginProtection`: unsafe methods (POST, PUT, ...) from 
 
 `AccessLog` wraps the writer with chi's `middleware.WrapResponseWriter`, which keeps `Flush` working, so Datastar SSE streams are unaffected.
 
-## Errors
+## Renderer
+
+Handlers write every response through the `Renderer`; it logs what fails to write (at `DEBUG` when the client is gone, `ERROR` otherwise), so handlers don't.
+
+| Method                  | Writes                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `rn.Page(w, r, c)`      | `c` as an HTML page                                                               |
+| `rn.Patch(w, r, cs...)` | Datastar element patches; each component replaces the element with its id        |
+| `rn.Redirect(w, r, url)`| a script patch for Datastar, a 303 otherwise                                      |
+| `rn.Error(w, r, err)`   | any error, as the request wants it (below)                                        |
+
+| Option      | Default        | Meaning                                                              |
+| ----------- | -------------- | -------------------------------------------------------------------- |
+| `ErrorPage` | -              | required: `func(status, message, requestID) templ.Component`         |
+| `FieldText` | `FieldMessage` | text for a field error; pass your own to translate                   |
+| `Logger`    | `slog.Default` |                                                                      |
+
+### Errors
+
+```go
+if err != nil {
+	rn.Error(w, r, err)
+	return
+}
+```
+
+`Error` logs 5xx at `ERROR` with the details (and the request ID), 4xx at `DEBUG`, then answers:
+
+| Request                      | Response                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| Datastar                     | **200** SSE: clear every `.error-slot`, fill `#form-error` and each failing field's slot. Datastar ignores bodies of non-200 responses. |
+| `Accept: text/html`          | real status + `ErrorPage` with the request ID                                  |
+| anything else                | real status + JSON (`WriteJSONError`)                                          |
+
+Templates mark where errors go with the slot components:
+
+```templ
+<input name="email" aria-describedby={ web.FieldErrorID("email") }/>
+@web.FieldError("email")   // <p id="error-email" class="error-slot"></p>
+@web.FormError()           // <p id="form-error" ...>, one per page
+```
+
+`FieldMessage(f)` is the English text for every `validate.Code*` and `secure.Code*` code; a new code gets a case there (a test checks each has one).
+
+### Mapping
 
 The only place error kinds meet HTTP. Everything here works on any error; non-`apperr` errors count as internal.
 
@@ -40,36 +88,19 @@ The only place error kinds meet HTTP. Everything here works on any error; non-`a
 | `Fields(err)`           | the field errors, if any                                                        |
 | `WriteJSONError(w, err)`| status + `{"kind", "message", "fields"}`; fields stay codes and params          |
 | `IsDatastar(r)`         | whether Datastar sent the request (`Datastar-Request: true`)                    |
-| `ErrPanic`              | what `Recover` renders; already logged, so renderers skip logging it            |
+| `ErrPanic`              | what `Recover` renders; already logged, so `Error` skips logging it             |
 
-### In the app
+## Server
 
-`cmd/web/errors.go` has the renderer; handlers call it for any error:
+`web.NewServer(web.ServerOptions{...})` is the HTTP server as a [run](run.md) service. `Start` listens before it returns, so a taken port fails at startup; a `Serve` error after that calls `Fail`, which starts shutdown. `Shutdown` waits for requests in flight and closes connections still open at the deadline. `Addr()` is the bound address (useful with `":0"`).
 
-```go
-if err != nil {
-	errs.render(w, r, err)
-	return
-}
-```
-
-It logs 5xx at `ERROR` with the details (and the request ID), 4xx at `DEBUG`, then answers in the form the request wants:
-
-| Request                      | Response                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------ |
-| Datastar                     | **200** SSE: clear every `.error-slot`, fill `#form-error` and each failing field's slot. Datastar ignores bodies of non-200 responses. |
-| `Accept: text/html`          | real status + an HTML error page with the request ID                           |
-| anything else                | real status + JSON (`WriteJSONError`)                                          |
-
-Templates mark where errors go:
-
-```templ
-<input name="email"/>
-@fieldError("email")   // <p id="error-email" class="error-slot"></p>
-@formError()           // <p id="form-error" ...>, one per page
-```
-
-Field codes become text in `fieldMessage` (`cmd/web/errors.go`), the one place to add wording or, later, translation. Unknown routes go through the renderer as `NotFound`.
+| Option              | Default | Meaning                                              |
+| ------------------- | ------- | ---------------------------------------------------- |
+| `Addr`, `Handler`   | -       | `Handler` is required                                |
+| `Fail`              | -       | the cancel func of `context.WithCancelCause`; without it serve errors are only logged |
+| `ReadHeaderTimeout` | 10s     | against slow-loris clients                           |
+| `IdleTimeout`       | 2m      | closes idle keep-alive connections                   |
+| `Logger`            | default | also gets net/http's own error log                   |
 
 ## Not included, on purpose
 

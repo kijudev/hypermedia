@@ -13,6 +13,14 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
+
+	"hypermedia/pkg/validate"
+)
+
+// Field error codes of CheckPassword, next to the validate.Code* ones.
+const (
+	CodeCommonPassword = "common"         // on a list of common passwords
+	CodeContainsEmail  = "contains_email" // contains the email's local part
 )
 
 // ErrPasswordHash is returned by Verify for a stored hash it can't parse.
@@ -144,26 +152,27 @@ var commonPasswords = sync.OnceValue(func() map[string]struct{} {
 //	code, params := secure.CheckPassword(in.Password, in.Email)
 //	v.Check(code == "", "password", code, params...)
 //
-// Codes: min_len (min), max_len (max), common, contains_email.
+// Codes: validate.CodeMinLen (min), validate.CodeMaxLen (max),
+// CodeCommonPassword, CodeContainsEmail.
 func CheckPassword(password, email string) (code string, params []any) {
 	n := utf8.RuneCountInString(password)
 
 	switch {
 	case n < PasswordMinLen:
-		return "min_len", []any{"min", PasswordMinLen}
+		return validate.CodeMinLen, []any{"min", PasswordMinLen}
 	case n > PasswordMaxLen:
-		return "max_len", []any{"max", PasswordMaxLen}
+		return validate.CodeMaxLen, []any{"max", PasswordMaxLen}
 	}
 
 	lower := strings.ToLower(password)
 
 	if _, ok := commonPasswords()[lower]; ok {
-		return "common", nil
+		return CodeCommonPassword, nil
 	}
 
 	local, _, _ := strings.Cut(strings.ToLower(email), "@")
 	if utf8.RuneCountInString(local) >= emailPartMinLen && strings.Contains(lower, local) {
-		return "contains_email", nil
+		return CodeContainsEmail, nil
 	}
 
 	return "", nil

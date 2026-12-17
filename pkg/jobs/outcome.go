@@ -4,19 +4,19 @@ import (
 	"context"
 	"time"
 
-	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/logging"
+	"hypermedia/pkg/sqlite"
 )
 
 // record runs an outcome in a transaction, so finishing a recurring job and
 // scheduling its next run happen together.
-func (q *Queue) record(ctx context.Context, update func(ctx context.Context, tx dbtx.DBTX) error) {
-	if err := q.db.Tx(ctx, func(tx dbtx.DBTX) error { return update(ctx, tx) }); err != nil {
+func (q *Queue) record(ctx context.Context, update func(ctx context.Context, tx sqlite.DBTX) error) {
+	if err := q.db.Tx(ctx, func(tx sqlite.DBTX) error { return update(ctx, tx) }); err != nil {
 		q.log.ErrorContext(ctx, "record job outcome", logging.Err(err))
 	}
 }
 
-func (q *Queue) done(ctx context.Context, tx dbtx.DBTX, j *claimed) error {
+func (q *Queue) done(ctx context.Context, tx sqlite.DBTX, j *claimed) error {
 	now := q.opts.Clock.Now()
 
 	owned, err := markDone(ctx, tx, j, now)
@@ -27,7 +27,7 @@ func (q *Queue) done(ctx context.Context, tx dbtx.DBTX, j *claimed) error {
 	return q.next(ctx, tx, j.kind, now)
 }
 
-func (q *Queue) fail(ctx context.Context, tx dbtx.DBTX, j *claimed, cause error) error {
+func (q *Queue) fail(ctx context.Context, tx sqlite.DBTX, j *claimed, cause error) error {
 	now := q.opts.Clock.Now()
 
 	owned, err := markFailed(ctx, tx, j, cause, now)
@@ -38,7 +38,7 @@ func (q *Queue) fail(ctx context.Context, tx dbtx.DBTX, j *claimed, cause error)
 	return q.next(ctx, tx, j.kind, now)
 }
 
-func (q *Queue) retry(ctx context.Context, tx dbtx.DBTX, j *claimed, cause error, in time.Duration) error {
+func (q *Queue) retry(ctx context.Context, tx sqlite.DBTX, j *claimed, cause error, in time.Duration) error {
 	owned, err := markRetry(ctx, tx, j, cause, q.opts.Clock.Now().Add(in))
 	q.owned(ctx, owned)
 
@@ -46,7 +46,7 @@ func (q *Queue) retry(ctx context.Context, tx dbtx.DBTX, j *claimed, cause error
 }
 
 // release puts a job interrupted by shutdown back, without using up an attempt.
-func (q *Queue) release(ctx context.Context, tx dbtx.DBTX, j *claimed) error {
+func (q *Queue) release(ctx context.Context, tx sqlite.DBTX, j *claimed) error {
 	owned, err := markReleased(ctx, tx, j, q.opts.Clock.Now())
 	q.owned(ctx, owned)
 
@@ -67,7 +67,7 @@ func (q *Queue) owned(ctx context.Context, owned bool) bool {
 // crashes the process can't be retried forever, and schedules the next run
 // of recurring ones.
 func (q *Queue) failLost(ctx context.Context, kinds []string) error {
-	return q.db.Tx(ctx, func(tx dbtx.DBTX) error {
+	return q.db.Tx(ctx, func(tx sqlite.DBTX) error {
 		now := q.opts.Clock.Now()
 
 		lostJobs, err := failLostJobs(ctx, tx, kinds, now)

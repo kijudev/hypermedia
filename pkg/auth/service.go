@@ -9,10 +9,10 @@ import (
 
 	"hypermedia/pkg/apperr"
 	"hypermedia/pkg/clock"
-	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/msg"
 	"hypermedia/pkg/secure"
+	"hypermedia/pkg/sqlite"
 	"hypermedia/pkg/validate"
 )
 
@@ -26,12 +26,11 @@ var (
 
 // Options holds a Service's dependencies and settings.
 type Options struct {
-	DB        dbtx.Transactor // required
-	Repo      Repository      // required
-	Passwords Hasher          // required
-	Publisher Publisher       // events; defaults to dropping them
-	Clock     clock.Clock     // defaults to clock.System
-	Logger    *slog.Logger    // defaults to slog.Default()
+	DB        *sqlite.DB   // required
+	Passwords Hasher       // required
+	Publisher Publisher    // events; defaults to dropping them
+	Clock     clock.Clock  // defaults to clock.System
+	Logger    *slog.Logger // defaults to slog.Default()
 
 	// Zero values get the defaults noted.
 	IdleTimeout time.Duration // DefaultIdleTimeout
@@ -73,7 +72,7 @@ func (discard) Publish(context.Context, msg.Message) error { return nil }
 
 type Service struct {
 	opts  Options
-	repo  Repository
+	repo  *repository
 	log   *slog.Logger
 	clock clock.Clock
 
@@ -85,17 +84,17 @@ type Service struct {
 	dummyHash string
 }
 
-// NewService builds a Service; it panics without DB, Repo or Passwords.
-func NewService(opts Options) *Service {
-	if opts.DB == nil || opts.Repo == nil || opts.Passwords == nil {
-		panic("auth: Options.DB, Repo and Passwords are required")
+// New builds a Service; it panics without DB or Passwords.
+func New(opts Options) *Service {
+	if opts.DB == nil || opts.Passwords == nil {
+		panic("auth: Options.DB and Passwords are required")
 	}
 
 	opts = opts.withDefaults()
 
 	return &Service{
 		opts:       opts,
-		repo:       opts.Repo,
+		repo:       &repository{conn: opts.DB.Conn()},
 		log:        opts.Logger,
 		clock:      opts.Clock,
 		touchAfter: min(touchInterval, opts.IdleTimeout/touchIdleParts),
@@ -104,7 +103,7 @@ func NewService(opts Options) *Service {
 }
 
 // Register creates a user and logs them in. Bad input and a taken email are
-// apperr.Invalid (field "email" code "taken"); the password must pass
+// apperr.Invalid (field "email", validate.CodeTaken); the password must pass
 // secure.CheckPassword.
 func (s *Service) Register(ctx context.Context, email, password string, meta Meta) (SignedIn, error) {
 	email = normalizeEmail(email)
@@ -124,7 +123,7 @@ func (s *Service) Register(ctx context.Context, email, password string, meta Met
 
 	var in SignedIn
 
-	err := s.opts.DB.Tx(ctx, func(tx dbtx.DBTX) error {
+	err := s.opts.DB.Tx(ctx, func(tx sqlite.DBTX) error {
 		repo := s.repo.WithTx(tx)
 
 		// Race-free: the transaction holds the single writer from BEGIN.
@@ -134,7 +133,7 @@ func (s *Service) Register(ctx context.Context, email, password string, meta Met
 		}
 
 		if taken {
-			return apperr.Invalid(msgFixFields, apperr.Field("email", "taken"))
+			return apperr.Invalid(msgFixFields, apperr.Field("email", validate.CodeTaken))
 		}
 
 		if err := repo.CreateUser(ctx, u, hash); err != nil {
@@ -169,7 +168,7 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Meta) 
 	}
 
 	u, hash, err := s.repo.UserByEmail(ctx, email)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		_, _, _ = s.opts.Passwords.Verify(password, s.dummyHash)
 		s.log.InfoContext(ctx, "login failed", "reason", "unknown email")
 
@@ -200,7 +199,7 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Meta) 
 
 	var in SignedIn
 
-	err = s.opts.DB.Tx(ctx, func(tx dbtx.DBTX) error {
+	err = s.opts.DB.Tx(ctx, func(tx sqlite.DBTX) error {
 		repo := s.repo.WithTx(tx)
 
 		if newHash != "" {
@@ -232,7 +231,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, Session
 	}
 
 	sess, err := s.repo.SessionByTokenHash(ctx, secure.HashToken(token))
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		return User{}, Session{}, errNoSession
 	}
 
@@ -259,7 +258,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, Session
 	}
 
 	u, _, err := s.repo.UserByID(ctx, sess.UserID)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		return User{}, Session{}, errNoSession // deleted meanwhile
 	}
 
@@ -282,11 +281,11 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 
 // ChangePassword sets a new password after checking the current one, ends
 // every session of the user and starts a new one in place of sess. A wrong
-// current password is apperr.Invalid (field "current_password" code
-// "incorrect").
+// current password is apperr.Invalid (field "current_password",
+// validate.CodeIncorrect).
 func (s *Service) ChangePassword(ctx context.Context, sess Session, current, next string) (SignedIn, error) {
 	u, hash, err := s.repo.UserByID(ctx, sess.UserID)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		return SignedIn{}, errNoSession
 	}
 
@@ -308,7 +307,7 @@ func (s *Service) ChangePassword(ctx context.Context, sess Session, current, nex
 	}
 
 	if !ok {
-		return SignedIn{}, apperr.Invalid(msgFixFields, apperr.Field("current_password", "incorrect"))
+		return SignedIn{}, apperr.Invalid(msgFixFields, apperr.Field("current_password", validate.CodeIncorrect))
 	}
 
 	newHash := s.opts.Passwords.Hash(next)
@@ -316,7 +315,7 @@ func (s *Service) ChangePassword(ctx context.Context, sess Session, current, nex
 
 	var in SignedIn
 
-	err = s.opts.DB.Tx(ctx, func(tx dbtx.DBTX) error {
+	err = s.opts.DB.Tx(ctx, func(tx sqlite.DBTX) error {
 		repo := s.repo.WithTx(tx)
 
 		if err := repo.UpdatePassword(ctx, u.ID, newHash, now); err != nil {
@@ -404,7 +403,7 @@ func (s *Service) SweepSessions(ctx context.Context) (int64, error) {
 
 // startSession creates a session for u on repo (bound to a transaction)
 // and trims the user's sessions to MaxSessions.
-func (s *Service) startSession(ctx context.Context, repo Repository, u User, meta Meta, now time.Time) (SignedIn, error) {
+func (s *Service) startSession(ctx context.Context, repo *repository, u User, meta Meta, now time.Time) (SignedIn, error) {
 	token := secure.GenerateToken()
 
 	if len(meta.UserAgent) > userAgentMaxLen {

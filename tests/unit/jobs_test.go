@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/msg"
 	"hypermedia/pkg/sqlite"
@@ -72,8 +71,8 @@ func TestJobs(t *testing.T) {
 	}
 
 	// transactional: only the committed one exists
-	db.Tx(ctx, func(tx dbtx.DBTX) error { q.WithTx(tx).Enqueue(ctx, greet{N: 1000}); return errors.New("rollback") })
-	db.Tx(ctx, func(tx dbtx.DBTX) error { _, err := q.WithTx(tx).Enqueue(ctx, greet{N: 10}); return err })
+	db.Tx(ctx, func(tx sqlite.DBTX) error { q.WithTx(tx).Enqueue(ctx, greet{N: 1000}); return errors.New("rollback") })
+	db.Tx(ctx, func(tx sqlite.DBTX) error { _, err := q.WithTx(tx).Enqueue(ctx, greet{N: 10}); return err })
 
 	delayed, _ := q.Enqueue(ctx, greet{N: 100}, jobs.Delay(10*time.Minute))
 	flakyID, _ := q.Enqueue(ctx, flaky{})

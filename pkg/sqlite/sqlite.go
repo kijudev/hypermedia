@@ -5,6 +5,15 @@
 // queue up in Go instead of failing with "database is locked", and
 // transactions start with BEGIN IMMEDIATE so they never fail midway when
 // upgrading from read to write. WAL mode lets readers run alongside it.
+//
+// Repositories hold a Conn and have a WithTx method returning a copy bound
+// to a transaction, so they stay unaware of transactions. A service opens
+// the transaction with Tx and binds the repositories it needs:
+//
+//	err := s.db.Tx(ctx, func(tx sqlite.DBTX) error {
+//		users := s.users.WithTx(tx)
+//		...
+//	})
 package sqlite
 
 import (
@@ -16,8 +25,6 @@ import (
 	"strings"
 
 	_ "modernc.org/sqlite"
-
-	"hypermedia/pkg/dbtx"
 )
 
 // DB is one SQLite file opened as a writer and a reader pool.
@@ -25,8 +32,6 @@ type DB struct {
 	Write *sql.DB
 	Read  *sql.DB
 }
-
-var _ dbtx.Transactor = (*DB)(nil)
 
 var pragmas = []string{
 	"journal_mode(WAL)",
@@ -81,13 +86,14 @@ func open(ctx context.Context, path, extra string) (*sql.DB, error) {
 }
 
 // Conn returns the pools for a repository to hold.
-func (db *DB) Conn() dbtx.Conn {
-	return dbtx.Conn{Read: db.Read, Write: db.Write}
+func (db *DB) Conn() Conn {
+	return Conn{Read: db.Read, Write: db.Write}
 }
 
-// Tx runs fn in a transaction on the writer.
-func (db *DB) Tx(ctx context.Context, fn func(tx dbtx.DBTX) error) error {
-	return dbtx.Run(ctx, db.Write, fn)
+// Tx runs fn in a transaction on the writer: rollback on error or panic,
+// commit otherwise. Transactions don't nest: don't call Tx inside fn.
+func (db *DB) Tx(ctx context.Context, fn func(tx DBTX) error) error {
+	return runTx(ctx, db.Write, fn)
 }
 
 func (db *DB) Close() error {

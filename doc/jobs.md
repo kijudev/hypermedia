@@ -48,11 +48,11 @@ With `Unique`, a skipped enqueue returns the existing job's ID. The key is free 
 
 ### In a transaction
 
-Enqueue next to the business write, so the job exists only if the transaction commits (see [dbtx.md](dbtx.md)):
+Enqueue next to the business write, so the job exists only if the transaction commits (see [sqlite.md](sqlite.md#transactions)):
 
 ```go
-err := s.db.Tx(ctx, func(tx dbtx.DBTX) error {
-	if err := s.users.WithTx(tx).Create(ctx, u); err != nil {
+err := s.db.Tx(ctx, func(tx sqlite.DBTX) error {
+	if err := s.repo.WithTx(tx).CreateUser(ctx, u); err != nil {
 		return err
 	}
 
@@ -84,7 +84,7 @@ queue := jobs.New(jobs.Options{
 	// ... other settings from cfg.Jobs
 })
 
-migrate.Module{Name: "jobs", FS: jobs.Migrations}
+jobs.Migrations // a migrate.Module, for migrate.Up
 err := queue.Start(ctx)   // after bus.Start; schedules recurring jobs, starts workers
 err = queue.Shutdown(ctx) // after the HTTP server, before bus.Shutdown
 ```

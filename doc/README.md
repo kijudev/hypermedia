@@ -10,16 +10,16 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [validate.md](validate.md) | `pkg/validate`                  | Input validation builders, nesting with dot paths             |
 | [clock.md](clock.md)       | `pkg/clock`                     | Current time through an interface; fake clock for tests       |
 | [secure.md](secure.md)     | `pkg/secure`                    | Tokens, prefixed IDs (`usr_...`), Argon2id passwords, policy  |
-| [sqlite.md](sqlite.md)     | `pkg/sqlite`                    | Opening SQLite: writer and reader pools, pragmas              |
-| [dbtx.md](dbtx.md)         | `pkg/dbtx`                      | Transactions across repositories with `WithTx`                |
+| [sqlite.md](sqlite.md)     | `pkg/sqlite`                    | Writer and reader pools, pragmas, transactions with `WithTx`  |
 | [migrate.md](migrate.md)   | `pkg/migrate`                   | Per-module SQL migrations with goose                          |
 | [logging.md](logging.md)   | `pkg/logging`                   | slog: TRACE..ERROR, per-module levels, context attributes     |
 | [events.md](events.md)     | `pkg/events`                    | In-memory async typed events, drain on shutdown               |
 | [jobs.md](jobs.md)         | `pkg/jobs`                      | Durable SQLite job queue: retries, schedules, outbox          |
 | [msg.md](msg.md)           | `pkg/msg`                       | What events and jobs share: kinds, handlers, permanent errors |
 | [mail.md](mail.md)         | `pkg/mail`                      | Mailer interface; console mailer for dev                      |
-| [auth.md](auth.md)         | `pkg/auth`                      | Email/password login, server-side sessions                    |
-| [web.md](web.md)           | `pkg/web`                       | HTTP middleware: request IDs, access log, recover, headers    |
+| [auth.md](auth.md)         | `pkg/auth`, `pkg/auth/authweb`  | Email/password login, server-side sessions, cookie middleware |
+| [web.md](web.md)           | `pkg/web`                       | Middleware, renderer (pages, patches, errors), HTTP server    |
+| [run.md](run.md)           | `pkg/run`                       | Start services in order, stop in reverse on signal or failure |
 
 [plan.md](plan.md) holds what is decided but not built yet.
 

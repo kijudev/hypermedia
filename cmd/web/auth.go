@@ -7,75 +7,62 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"hypermedia/pkg/auth"
-	"hypermedia/pkg/logging"
+	"hypermedia/pkg/auth/authweb"
+	"hypermedia/pkg/web"
 )
 
 // authHandlers are the login, register and logout routes.
 type authHandlers struct {
-	auth *auth.Service
-	errs errorRenderer
+	auth     *auth.Service
+	rn       *web.Renderer
+	sessions *authweb.Sessions
 }
 
 func (h authHandlers) mount(router chi.Router) {
-	router.Get("/login", h.loginPage)
+	router.With(h.sessions.RequireGuest).Get("/login", h.page(loginPage()))
 	router.Post("/login", h.login)
-	router.Get("/register", h.registerPage)
+	router.With(h.sessions.RequireGuest).Get("/register", h.page(registerPage()))
 	router.Post("/register", h.register)
 	router.Post("/logout", h.logout)
 }
 
-func (h authHandlers) loginPage(w http.ResponseWriter, r *http.Request) {
-	h.guestPage(w, r, loginPage())
-}
-
-func (h authHandlers) registerPage(w http.ResponseWriter, r *http.Request) {
-	h.guestPage(w, r, registerPage())
-}
-
-// guestPage renders c, or sends logged-in users home.
-func (h authHandlers) guestPage(w http.ResponseWriter, r *http.Request, c templ.Component) {
-	if _, _, ok := currentUser(r.Context()); ok {
-		redirect(w, r, "/")
-
-		return
-	}
-
-	if err := c.Render(r.Context(), w); err != nil {
-		h.errs.log.DebugContext(r.Context(), "render page", logging.Err(err))
+func (h authHandlers) page(c templ.Component) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		h.rn.Page(w, r, c)
 	}
 }
 
 func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
-	in, err := h.auth.Login(r.Context(), r.FormValue("email"), r.FormValue("password"), requestMeta(r))
+	in, err := h.auth.Login(r.Context(), r.FormValue("email"), r.FormValue("password"), authweb.MetaFrom(r))
 	if err != nil {
-		h.errs.render(w, r, err)
+		h.rn.Error(w, r, err)
 
 		return
 	}
 
-	setSessionCookie(w, in)
-	redirect(w, r, "/")
+	authweb.SetCookie(w, in)
+	h.rn.Redirect(w, r, "/")
 }
 
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
-	in, err := h.auth.Register(r.Context(), r.FormValue("email"), r.FormValue("password"), requestMeta(r))
+	in, err := h.auth.Register(r.Context(), r.FormValue("email"), r.FormValue("password"), authweb.MetaFrom(r))
 	if err != nil {
-		h.errs.render(w, r, err)
+		h.rn.Error(w, r, err)
 
 		return
 	}
 
-	setSessionCookie(w, in)
-	redirect(w, r, "/")
+	authweb.SetCookie(w, in)
+	h.rn.Redirect(w, r, "/")
 }
 
 func (h authHandlers) logout(w http.ResponseWriter, r *http.Request) {
-	if err := h.auth.Logout(r.Context(), sessionToken(r)); err != nil {
-		h.errs.render(w, r, err)
+	if err := h.auth.Logout(r.Context(), authweb.Token(r)); err != nil {
+		h.rn.Error(w, r, err)
 
 		return
 	}
 
-	clearSessionCookie(w)
-	redirect(w, r, "/")
+	authweb.ClearCookie(w)
+	h.rn.Redirect(w, r, "/")
 }

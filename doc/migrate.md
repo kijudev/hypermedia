@@ -14,8 +14,13 @@ pkg/auth/
 
 ```go
 //go:embed migrations/*.sql
-var Migrations embed.FS
+var migrations embed.FS
+
+// Migrations creates the users and sessions tables; apply it with migrate.Up.
+var Migrations = migrate.Module{Name: "auth", FS: migrations}
 ```
+
+The module sets its own name because the name is its version table (`goose_auth`): a different name would make an existing database look unmigrated and rerun every file.
 
 A migration file:
 
@@ -38,8 +43,8 @@ CREATE TABLE users (
 ```go
 func (a *App) migrations() []migrate.Module {
 	return []migrate.Module{
-		{Name: "jobs", FS: jobs.Migrations},
-		{Name: "auth", FS: auth.Migrations},
+		jobs.Migrations,
+		auth.Migrations,
 	}
 }
 ```

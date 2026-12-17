@@ -6,9 +6,10 @@ import (
 	"slices"
 	"time"
 
-	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/msg"
+	"hypermedia/pkg/run"
+	"hypermedia/pkg/sqlite"
 )
 
 // Start schedules recurring jobs and starts Options.Workers goroutines
@@ -58,24 +59,15 @@ func (q *Queue) Shutdown(ctx context.Context) error {
 
 	stopClaims()
 
-	finished := make(chan struct{})
-	go func() {
-		q.wg.Wait()
-		close(finished)
-	}()
-
-	select {
-	case <-finished:
-		stop()
-
-		return nil
-	case <-ctx.Done():
+	err := run.Wait(ctx, &q.wg)
+	if err != nil {
 		q.log.WarnContext(ctx, "jobs still running at deadline were cancelled")
-		stop()
-		<-finished
-
-		return ctx.Err()
 	}
+
+	stop()
+	q.wg.Wait()
+
+	return err
 }
 
 // start freezes registration and returns the kinds this queue handles.
@@ -160,17 +152,17 @@ func (q *Queue) execute(ctx, hard context.Context, j *claimed) {
 	switch {
 	case err == nil:
 		q.log.DebugContext(ctx, "job done", "took", took)
-		q.record(ctx, func(ctx context.Context, tx dbtx.DBTX) error { return q.done(ctx, tx, j) })
+		q.record(ctx, func(ctx context.Context, tx sqlite.DBTX) error { return q.done(ctx, tx, j) })
 	case hard.Err() != nil:
 		q.log.WarnContext(ctx, "job interrupted by shutdown; will run again", "took", took)
-		q.record(ctx, func(ctx context.Context, tx dbtx.DBTX) error { return q.release(ctx, tx, j) })
+		q.record(ctx, func(ctx context.Context, tx sqlite.DBTX) error { return q.release(ctx, tx, j) })
 	case msg.IsPermanent(err) || j.attempt >= j.maxAttempts:
 		q.log.ErrorContext(ctx, "job failed", "took", took, logging.Err(err))
-		q.record(ctx, func(ctx context.Context, tx dbtx.DBTX) error { return q.fail(ctx, tx, j, err) })
+		q.record(ctx, func(ctx context.Context, tx sqlite.DBTX) error { return q.fail(ctx, tx, j, err) })
 	default:
 		retryIn := backoff(j.attempt)
 		q.log.WarnContext(ctx, "job failed; retrying", "took", took, "retry_in", retryIn, logging.Err(err))
-		q.record(ctx, func(ctx context.Context, tx dbtx.DBTX) error { return q.retry(ctx, tx, j, err, retryIn) })
+		q.record(ctx, func(ctx context.Context, tx sqlite.DBTX) error { return q.retry(ctx, tx, j, err, retryIn) })
 	}
 }
 

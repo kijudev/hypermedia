@@ -41,10 +41,7 @@ func newDB(t *testing.T) *sqlite.DB {
 
 	t.Cleanup(func() { db.Close() })
 
-	_, err = migrate.Up(t.Context(), db.Write,
-		migrate.Module{Name: "jobs", FS: jobs.Migrations},
-		migrate.Module{Name: "auth", FS: auth.Migrations},
-	)
+	_, err = migrate.Up(t.Context(), db.Write, jobs.Migrations, auth.Migrations)
 	if err != nil {
 		t.Fatal(err)
 	}

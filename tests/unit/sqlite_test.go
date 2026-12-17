@@ -5,9 +5,9 @@ import (
 	"sync"
 	"testing"
 
-	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/migrate"
+	"hypermedia/pkg/sqlite"
 )
 
 const concurrentWrites = 50
@@ -26,7 +26,7 @@ func TestTxCommitRollbackPanic(t *testing.T) {
 		return n
 	}
 
-	insert := func(tx dbtx.DBTX) error {
+	insert := func(tx sqlite.DBTX) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO items VALUES ('x')`)
 
 		return err
@@ -37,14 +37,14 @@ func TestTxCommitRollbackPanic(t *testing.T) {
 	}
 
 	boom := errors.New("boom")
-	if err := db.Tx(ctx, func(tx dbtx.DBTX) error { insert(tx); return boom }); !errors.Is(err, boom) || count() != 1 {
+	if err := db.Tx(ctx, func(tx sqlite.DBTX) error { insert(tx); return boom }); !errors.Is(err, boom) || count() != 1 {
 		t.Fatalf("rollback: err=%v count=%d", err, count())
 	}
 
 	func() {
 		defer func() { recover() }()
 
-		db.Tx(ctx, func(tx dbtx.DBTX) error { insert(tx); panic("p") })
+		db.Tx(ctx, func(tx sqlite.DBTX) error { insert(tx); panic("p") })
 	}()
 
 	if count() != 1 {
@@ -66,7 +66,7 @@ func TestConcurrentWritesDontLock(t *testing.T) {
 
 	for range concurrentWrites {
 		wg.Go(func() {
-			errs <- db.Tx(ctx, func(tx dbtx.DBTX) error {
+			errs <- db.Tx(ctx, func(tx sqlite.DBTX) error {
 				var c int
 				if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM n`).Scan(&c); err != nil {
 					return err
@@ -92,7 +92,7 @@ func TestConcurrentWritesDontLock(t *testing.T) {
 func TestMigrationsAreIdempotent(t *testing.T) {
 	db := newDB(t) // jobs already applied once
 
-	applied, err := migrate.Up(t.Context(), db.Write, migrate.Module{Name: "jobs", FS: jobs.Migrations})
+	applied, err := migrate.Up(t.Context(), db.Write, jobs.Migrations)
 	if err != nil || len(applied) != 0 {
 		t.Fatalf("rerun applied %d, err %v", len(applied), err)
 	}

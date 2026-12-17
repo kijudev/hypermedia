@@ -43,9 +43,8 @@ func newAuth(t *testing.T, c *clock.Fake, pw secure.PasswordOptions) (*auth.Serv
 	db := newDB(t)
 	rec := &recorder{}
 
-	return auth.NewService(auth.Options{
+	return auth.New(auth.Options{
 		DB:          db,
-		Repo:        auth.NewSQLiteRepo(db.Conn()),
 		Passwords:   secure.NewPasswords(pw),
 		Publisher:   rec,
 		Clock:       c,
@@ -245,10 +244,8 @@ func TestAuthSessionsCapRevokeAndChangePassword(t *testing.T) {
 func TestAuthRehashOnLogin(t *testing.T) {
 	ctx := t.Context()
 	db := newDB(t)
-	repo := auth.NewSQLiteRepo(db.Conn())
-
 	newSvc := func(pw secure.PasswordOptions) *auth.Service {
-		return auth.NewService(auth.Options{DB: db, Repo: repo, Passwords: secure.NewPasswords(pw), Logger: quietLog()})
+		return auth.New(auth.Options{DB: db, Passwords: secure.NewPasswords(pw), Logger: quietLog()})
 	}
 
 	if _, err := newSvc(cheap).Register(ctx, testEmail, testPassword, testMeta); err != nil {
@@ -260,7 +257,11 @@ func TestAuthRehashOnLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, hash, _ := repo.UserByEmail(ctx, testEmail)
+	var hash string
+	if err := db.Read.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE email = ?`, testEmail).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+
 	if ok, rehash, _ := secure.NewPasswords(stronger).Verify(testPassword, hash); !ok || rehash {
 		t.Errorf("hash should use the new parameters: %s", hash)
 	}

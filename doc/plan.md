@@ -6,8 +6,7 @@ What is decided but not built yet. When a part is built, move its details to its
 
 Cookie, current-user middleware, login, register and logout are built ([auth.md](auth.md#in-the-app)). Still to do:
 
-- Account page: change password, "my sessions" with revoke one / revoke others.
-- A guard for pages that need a logged-in user (redirect to `/login`).
+- Account page: change password, "my sessions" with revoke one / revoke others (guard it with `sessions.RequireUser`, [auth.md](auth.md#http-pkgauthauthweb)).
 - Client IP behind a proxy: a trusted-proxy setting; `Meta.IP` is `RemoteAddr` for now.
 
 Scope stays core: no password reset, email verification or login throttling yet.
