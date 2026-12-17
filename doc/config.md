@@ -26,6 +26,11 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 | `JOBS_WORKERS`     | `4`                           | jobs running at once ([jobs.md](jobs.md))                                |
 | `JOBS_KEEP_DONE`   | `168h`                        | how long done jobs stay in the table                                     |
 | `JOBS_KEEP_FAILED` | `720h`                        | how long failed jobs stay in the table                                   |
+| `SESSION_IDLE_TIMEOUT` | `168h`                    | a session unused this long ends ([auth.md](auth.md))                     |
+| `SESSION_MAX_AGE`  | `720h`                        | a session ends this long after login                                     |
+| `ARGON2_MEMORY`    | `19456`                       | Argon2id memory in KiB ([secure.md](secure.md))                          |
+| `ARGON2_TIME`      | `2`                           | Argon2id passes                                                          |
+| `ARGON2_THREADS`   | `1`                           | Argon2id parallelism, 1 to 255                                           |
 
 ## Shape
 
@@ -35,10 +40,11 @@ Settings are grouped by area. Groups are plain values owned by the config, never
 type Config struct {
 	Mode            AppMode
 	ShutdownTimeout time.Duration
-	Server          Server // Addr
-	DB              DB     // Path
-	Log             Log    // Levels, Format, Source
-	Jobs            Jobs   // Workers, KeepDone, KeepFailed
+	Server          ServerConfig // Addr
+	DB              DBConfig     // Path
+	Log             LogConfig    // Levels, Format, Source
+	Jobs            JobsConfig   // Workers, KeepDone, KeepFailed
+	Auth            AuthConfig   // session timeouts, Argon2 parameters
 }
 ```
 

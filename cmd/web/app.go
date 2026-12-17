@@ -5,10 +5,12 @@ import (
 	"log/slog"
 	"net/http"
 
+	"hypermedia/pkg/auth"
 	"hypermedia/pkg/events"
 	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/migrate"
+	"hypermedia/pkg/secure"
 	"hypermedia/pkg/sqlite"
 )
 
@@ -16,6 +18,7 @@ type App struct {
 	DB   *sqlite.DB
 	Bus  *events.Bus
 	Jobs *jobs.Queue
+	Auth *auth.Service
 	log  *slog.Logger
 }
 
@@ -40,6 +43,20 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 		Workers:    cfg.Jobs.Workers,
 		KeepDone:   cfg.Jobs.KeepDone,
 		KeepFailed: cfg.Jobs.KeepFailed,
+	})
+
+	a.Auth = auth.NewService(auth.Options{
+		DB:   db,
+		Repo: auth.NewSQLiteRepo(db.Conn()),
+		Passwords: secure.NewPasswords(secure.PasswordOptions{
+			Memory:  cfg.Auth.Argon2Memory,
+			Time:    cfg.Auth.Argon2Time,
+			Threads: cfg.Auth.Argon2Threads,
+		}),
+		Publisher:   a.Bus,
+		Logger:      logging.Module(logger, "auth"),
+		IdleTimeout: cfg.Auth.SessionIdleTimeout,
+		MaxAge:      cfg.Auth.SessionMaxAge,
 	})
 
 	a.registerEventHandlers()
@@ -72,6 +89,7 @@ func (a *App) migrate(ctx context.Context) error {
 func (a *App) migrations() []migrate.Module {
 	return []migrate.Module{
 		{Name: "jobs", FS: jobs.Migrations},
+		{Name: "auth", FS: auth.Migrations},
 	}
 }
 
@@ -79,4 +97,11 @@ func (a *App) migrations() []migrate.Module {
 func (a *App) registerEventHandlers() {}
 
 // registerJobHandlers registers job handlers and recurring jobs, before run starts the queue.
-func (a *App) registerJobHandlers() {}
+func (a *App) registerJobHandlers() {
+	jobs.Handle(a.Jobs, "sweep-sessions", func(ctx context.Context, _ auth.SweepSessions) error {
+		_, err := a.Auth.SweepSessions(ctx)
+
+		return err
+	})
+	jobs.Every(a.Jobs, sessionSweepInterval, auth.SweepSessions{})
+}

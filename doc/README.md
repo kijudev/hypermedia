@@ -18,6 +18,7 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [jobs.md](jobs.md)         | `pkg/jobs`                      | Durable SQLite job queue: retries, schedules, outbox          |
 | [msg.md](msg.md)           | `pkg/msg`                       | What events and jobs share: kinds, handlers, permanent errors |
 | [mail.md](mail.md)         | `pkg/mail`                      | Mailer interface; console mailer for dev                      |
+| [auth.md](auth.md)         | `pkg/auth`                      | Email/password login, server-side sessions                    |
 | [web.md](web.md)           | `pkg/web`                       | HTTP middleware: request IDs, access log, recover, headers    |
 
 [plan.md](plan.md) holds what is decided but not built yet.

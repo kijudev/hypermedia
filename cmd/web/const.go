@@ -22,3 +22,6 @@ const (
 	// idleTimeout closes keep-alive connections that sit unused.
 	idleTimeout = 2 * time.Minute
 )
+
+// sessionSweepInterval is how often expired sessions are deleted.
+const sessionSweepInterval = time.Hour

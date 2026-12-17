@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"hypermedia/pkg/auth"
 	"hypermedia/pkg/clock"
 	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/logging"
@@ -40,7 +41,11 @@ func newDB(t *testing.T) *sqlite.DB {
 
 	t.Cleanup(func() { db.Close() })
 
-	if _, err := migrate.Up(t.Context(), db.Write, migrate.Module{Name: "jobs", FS: jobs.Migrations}); err != nil {
+	_, err = migrate.Up(t.Context(), db.Write,
+		migrate.Module{Name: "jobs", FS: jobs.Migrations},
+		migrate.Module{Name: "auth", FS: auth.Migrations},
+	)
+	if err != nil {
 		t.Fatal(err)
 	}
 

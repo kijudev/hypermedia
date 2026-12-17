@@ -3,14 +3,21 @@ package main
 import (
 	"errors"
 	"log/slog"
+	"strconv"
 	"time"
 
+	"hypermedia/pkg/auth"
 	"hypermedia/pkg/env"
 	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/logging"
+	"hypermedia/pkg/secure"
 )
 
-var errLogLevel = errors.New("must be like info or info,jobs=debug (levels: trace, debug, info, warn, error)")
+var (
+	errLogLevel = errors.New("must be like info or info,jobs=debug (levels: trace, debug, info, warn, error)")
+	errUint32   = errors.New("must be a whole number from 1 to 4294967295")
+	errUint8    = errors.New("must be a whole number from 1 to 255")
+)
 
 type AppMode string
 
@@ -26,6 +33,7 @@ type Config struct {
 	DB              DBConfig
 	Log             LogConfig
 	Jobs            JobsConfig
+	Auth            AuthConfig
 }
 
 type ServerConfig struct {
@@ -48,6 +56,14 @@ type JobsConfig struct {
 	KeepFailed time.Duration
 }
 
+type AuthConfig struct {
+	SessionIdleTimeout time.Duration
+	SessionMaxAge      time.Duration
+	Argon2Memory       uint32 // KiB
+	Argon2Time         uint32
+	Argon2Threads      uint8
+}
+
 // loadConfig reads settings from the environment, falling back to .env, and
 // reports every bad one at once.
 func loadConfig() (Config, error) {
@@ -65,6 +81,7 @@ func loadConfig() (Config, error) {
 		DB:              DBConfig{Path: src.String("DB_PATH", defaultDBPath)},
 		Log:             loadLog(src, mode),
 		Jobs:            loadJobs(src),
+		Auth:            loadAuth(src),
 	}
 
 	if err := src.Err(); err != nil {
@@ -94,4 +111,28 @@ func loadJobs(src *env.Source) JobsConfig {
 		KeepDone:   src.Duration("JOBS_KEEP_DONE", jobs.DefaultKeepDone),
 		KeepFailed: src.Duration("JOBS_KEEP_FAILED", jobs.DefaultKeepFailed),
 	}
+}
+
+func loadAuth(src *env.Source) AuthConfig {
+	return AuthConfig{
+		SessionIdleTimeout: src.Duration("SESSION_IDLE_TIMEOUT", auth.DefaultIdleTimeout),
+		SessionMaxAge:      src.Duration("SESSION_MAX_AGE", auth.DefaultMaxAge),
+		Argon2Memory:       env.Parse(src, "ARGON2_MEMORY", uint32(secure.DefaultArgon2Memory), errUint32, parseUint[uint32]),
+		Argon2Time:         env.Parse(src, "ARGON2_TIME", uint32(secure.DefaultArgon2Time), errUint32, parseUint[uint32]),
+		Argon2Threads:      env.Parse(src, "ARGON2_THREADS", uint8(secure.DefaultArgon2Threads), errUint8, parseUint[uint8]),
+	}
+}
+
+// parseUint parses a whole number from 1 to T's maximum.
+func parseUint[T uint8 | uint32](s string) (T, error) {
+	n, err := strconv.ParseUint(s, 10, 64)
+	if err != nil {
+		return 0, err
+	}
+
+	if n == 0 || n > uint64(^T(0)) {
+		return 0, strconv.ErrRange
+	}
+
+	return T(n), nil
 }
