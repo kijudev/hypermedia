@@ -1,6 +1,6 @@
-package web
+package main
 
-templ Index() {
+templ index() {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -12,7 +12,12 @@ templ Index() {
 				@layer reset, base;
 
 				@layer reset {
-					*, *::before, *::after { box-sizing: border-box; margin: 0; }
+					*,
+					*::before,
+					*::after {
+						box-sizing: border-box;
+						margin: 0;
+					}
 				}
 
 				@layer base {
@@ -42,7 +47,9 @@ templ Index() {
 							color: white;
 							cursor: pointer;
 
-							&:hover { background: oklch(from var(--accent) calc(l - 0.08) c h); }
+							&:hover {
+								background: oklch(from var(--accent) calc(l - 0.08) c h);
+							}
 						}
 					}
 				}
@@ -56,6 +63,6 @@ templ Index() {
 	</html>
 }
 
-templ Hello(sqliteVersion string) {
+templ hello(sqliteVersion string) {
 	<p id="hello">Hello from Go - SQLite { sqliteVersion }</p>
 }

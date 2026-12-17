@@ -4,19 +4,17 @@ import (
 	"context"
 	"math/rand/v2"
 	"slices"
-	"sync"
 	"time"
 
 	"hypermedia/pkg/dbtx"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/msg"
-	"hypermedia/pkg/run"
 )
 
-// Run works on jobs with Options.Workers goroutines until ctx is cancelled.
-// Jobs in flight then get until run.Deadline to finish; after that their
-// contexts are cancelled and they go back to the queue to run again later.
-func (q *Queue) Run(ctx context.Context) error {
+// Start schedules recurring jobs and starts Options.Workers goroutines
+// working on jobs until Shutdown. ctx is used for scheduling and its values
+// for logging; its cancellation does not stop the workers.
+func (q *Queue) Start(ctx context.Context) error {
 	kinds := q.start()
 
 	if err := q.scheduleRecurring(ctx); err != nil {
@@ -25,27 +23,59 @@ func (q *Queue) Run(ctx context.Context) error {
 
 	q.log.InfoContext(ctx, "working", "workers", q.opts.Workers, "kinds", kinds)
 
-	hard, stop := context.WithCancel(context.WithoutCancel(ctx))
-	defer stop()
+	base := context.WithoutCancel(ctx)
+	claimCtx, stopClaims := context.WithCancel(base)
+	hard, stop := context.WithCancel(base)
 
-	var wg sync.WaitGroup
+	q.mu.Lock()
+	q.stopClaims, q.stop = stopClaims, stop
+	q.mu.Unlock()
+
 	for range q.opts.Workers {
-		wg.Add(1)
+		q.wg.Add(1)
 
 		go func() {
-			defer wg.Done()
+			defer q.wg.Done()
 
-			q.work(ctx, hard, kinds)
+			q.work(claimCtx, hard, kinds)
 		}()
 	}
 
-	<-ctx.Done()
+	return nil
+}
 
-	if run.Drain(ctx, &wg, shutdownWait, stop) {
-		q.log.Warn("jobs still running at deadline were cancelled")
+// Shutdown stops claiming jobs and waits for the running ones. If ctx ends
+// first, their contexts are cancelled, they go back to the queue to run again
+// later and ctx.Err() is returned. Before Start it does nothing.
+func (q *Queue) Shutdown(ctx context.Context) error {
+	q.mu.Lock()
+	stopClaims, stop := q.stopClaims, q.stop
+	q.mu.Unlock()
+
+	if stop == nil {
+		return nil
 	}
 
-	return nil
+	stopClaims()
+
+	finished := make(chan struct{})
+	go func() {
+		q.wg.Wait()
+		close(finished)
+	}()
+
+	select {
+	case <-finished:
+		stop()
+
+		return nil
+	case <-ctx.Done():
+		q.log.WarnContext(ctx, "jobs still running at deadline were cancelled")
+		stop()
+		<-finished
+
+		return ctx.Err()
+	}
 }
 
 // start freezes registration and returns the kinds this queue handles.
@@ -108,7 +138,7 @@ func (q *Queue) claim(ctx context.Context, kinds []string) (*claimed, error) {
 
 // execute runs one job and records the outcome. The job's context keeps
 // ctx's values, ends after Options.Timeout, and is cancelled early only when
-// shutdown passes its deadline (hard).
+// Shutdown's ctx ends (hard).
 func (q *Queue) execute(ctx, hard context.Context, j *claimed) {
 	q.mu.Lock()
 	h := q.handlers[j.kind]

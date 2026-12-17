@@ -3,7 +3,7 @@
 Settings come from environment variables, with `.env` as a fallback. Two packages:
 
 - `pkg/env` - generic: `.env` parsing and typed lookups that collect errors.
-- `internal/config` - this app's `Config` and `Load()`.
+- `cmd/web/config.go` - this app's `Config` and `loadConfig()`.
 
 ## Files and precedence
 
@@ -29,20 +29,20 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 
 ## Shape
 
-Settings are grouped by area. A group that configures a package uses that package's `Options` type, so wiring is one line (`jobs.New(db, cfg.Jobs)`, `logging.New(cfg.Log)`).
+Settings are grouped by area. Groups are plain values owned by the config, never a package's `Options`: wiring copies them into `jobs.Options`, `logging.Options` and so on, next to the dependencies (DB, logger). Fields may use a package's value types (`logging.Levels`, `logging.Format`) so bad values are reported at load time with everything else.
 
 ```go
 type Config struct {
 	Mode            AppMode
 	ShutdownTimeout time.Duration
-	Server          Server          // Addr
-	DB              DB              // Path
-	Log             logging.Options // Levels, Format, Source
-	Jobs            jobs.Options    // Workers, KeepDone, KeepFailed
+	Server          Server // Addr
+	DB              DB     // Path
+	Log             Log    // Levels, Format, Source
+	Jobs            Jobs   // Workers, KeepDone, KeepFailed
 }
 ```
 
-`main` calls `config.Load()` once and passes the `Config` down. There is no global config. Defaults owned by a package come from it (`jobs.DefaultWorkers`, `run.DefaultShutdownTimeout`); app-only defaults live in `internal/config/const.go`.
+`main` calls `loadConfig()` once and passes the `Config` down. There is no global config. Defaults owned by a package come from it (`jobs.DefaultWorkers`); app-only defaults live in `cmd/web/const.go` (`defaultShutdownTimeout`).
 
 ## Errors
 
@@ -68,8 +68,8 @@ Each problem is `"KEY: <error>"` around a sentinel from `pkg/env/errors.go`, so 
 
 ## Adding a setting
 
-1. Add the field to its group in `internal/config/config.go` (or a new group with its own `loadX` function).
-2. Read it in `Load()` or the group's loader with one of the lookups below.
+1. Add the field to its group in `cmd/web/config.go` (or a new group with its own `loadX` function).
+2. Read it in `loadConfig()` or the group's loader with one of the lookups below.
 3. Document it in `.env.example` and the table above.
 
 ```go

@@ -7,10 +7,10 @@ import (
 	"encoding/base64"
 )
 
-// Token returns a secret random token: TokenSize bytes as unpadded base64url
+// GenerateToken returns a secret random token: TokenSize bytes as unpadded base64url
 // (43 chars), safe in cookies and URLs. Give it to the user; store only
 // HashToken of it, so a leaked database can't be used to act as anyone.
-func Token() string {
+func GenerateToken() string {
 	b := make([]byte, TokenSize)
 	rand.Read(b) // never fails; see crypto/rand
 
@@ -26,7 +26,7 @@ func HashToken(token string) []byte {
 	return sum[:]
 }
 
-// Equal compares two hashes in constant time.
-func Equal(a, b []byte) bool {
+// CompareHashes compares two hashes in constant time.
+func CompareHashes(a, b []byte) bool {
 	return subtle.ConstantTimeCompare(a, b) == 1
 }

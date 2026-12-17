@@ -33,7 +33,7 @@ CREATE TABLE users (
 
 ## In the app
 
-`internal/app` applies every module at startup, on the writer, in dependency order. The list lives in `internal/app/modules.go`:
+`cmd/web/app.go` applies every module at startup, on the writer, in dependency order. The list is at the bottom of `cmd/web/app.go`:
 
 ```go
 func (a *App) migrations() []migrate.Module {

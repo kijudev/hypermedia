@@ -35,9 +35,6 @@ const (
 	// leaseSlack keeps a job locked a little past its timeout, so a handler
 	// that is just finishing isn't claimed again by another worker.
 	leaseSlack = 30 * time.Second
-
-	// shutdownWait is how long running jobs get on shutdown outside run.Run.
-	shutdownWait = 5 * time.Second
 )
 
 // SQL literals for jobs.status, the values the migration's CHECK allows.

@@ -49,7 +49,7 @@ func jobStatus(t *testing.T, db *sqlite.DB, id string) (status string, attempts 
 func TestJobs(t *testing.T) {
 	db := newDB(t)
 	c := newClock()
-	q := jobs.New(db, jobs.Options{PollInterval: testPollInterval, MaxAttempts: testMaxAttempts, Clock: c, Logger: quietLog()})
+	q := jobs.New(jobs.Options{DB: db, PollInterval: testPollInterval, MaxAttempts: testMaxAttempts, Clock: c, Logger: quietLog()})
 	ctx := t.Context()
 
 	var sum, flakyRuns, ticks atomic.Int32
@@ -79,7 +79,10 @@ func TestJobs(t *testing.T) {
 	flakyID, _ := q.Enqueue(ctx, flaky{})
 	brokenID, _ := q.Enqueue(ctx, broken{})
 
-	stop := runInBackground(t, q.Run)
+	if err := q.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+
 	advance := func() { c.Advance(clockStep) }
 
 	eventually(t, "all greetings", advance, func() bool { return sum.Load() == 111 })
@@ -94,7 +97,7 @@ func TestJobs(t *testing.T) {
 		t.Errorf("permanent error should fail at once: %s after %d", s, n)
 	}
 
-	if err := stop(); err != nil {
+	if err := q.Shutdown(ctx); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -102,7 +105,7 @@ func TestJobs(t *testing.T) {
 func TestLostWorkerOnLastAttemptFails(t *testing.T) {
 	db := newDB(t)
 	c := newClock()
-	q := jobs.New(db, jobs.Options{PollInterval: testPollInterval, MaxAttempts: testMaxAttempts, Clock: c, Logger: quietLog()})
+	q := jobs.New(jobs.Options{DB: db, PollInterval: testPollInterval, MaxAttempts: testMaxAttempts, Clock: c, Logger: quietLog()})
 
 	var ran atomic.Bool
 	jobs.Handle(q, "greet", func(ctx context.Context, j greet) error { ran.Store(true); return nil })
@@ -116,9 +119,12 @@ func TestLostWorkerOnLastAttemptFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stop := runInBackground(t, q.Run)
+	if err := q.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
 	eventually(t, "lost job failed", nil, func() bool { s, _ := jobStatus(t, db, "job_lost"); return s == "failed" })
-	stop()
+	q.Shutdown(t.Context())
 
 	if ran.Load() {
 		t.Error("a job lost on its last attempt must not run again")

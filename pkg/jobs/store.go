@@ -100,7 +100,7 @@ func insertJob(ctx context.Context, db dbtx.DBTX, j newJob) (string, error) {
 		unique = j.unique
 	}
 
-	id := secure.ID(idPrefix)
+	id := secure.GenerateID(idPrefix)
 
 	res, err := db.ExecContext(ctx, queryInsert,
 		id, j.kind, string(j.payload), j.maxAttempts, j.runAt.Unix(), unique, j.now.Unix())

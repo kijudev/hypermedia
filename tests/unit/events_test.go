@@ -41,7 +41,9 @@ func TestEventsDeliveredInOrder(t *testing.T) {
 		return errors.New("always")
 	})
 
-	stop := runInBackground(t, bus.Run)
+	if err := bus.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 
 	reqCtx, endRequest := context.WithCancel(context.WithValue(t.Context(), ctxKey{}, "req-1"))
 	for i := range eventCount {
@@ -52,7 +54,7 @@ func TestEventsDeliveredInOrder(t *testing.T) {
 
 	endRequest() // handlers outlive the request
 
-	if err := stop(); err != nil {
+	if err := bus.Shutdown(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,5 +64,34 @@ func TestEventsDeliveredInOrder(t *testing.T) {
 
 	if err := bus.Publish(t.Context(), registered{}); !errors.Is(err, events.ErrClosed) {
 		t.Errorf("publish after shutdown: %v", err)
+	}
+}
+
+func TestEventsShutdownCancelsStuckHandler(t *testing.T) {
+	bus := events.New(events.Options{Logger: quietLog()})
+
+	started := make(chan struct{})
+	events.Handle(bus, "stuck", func(ctx context.Context, e registered) error {
+		close(started)
+		<-ctx.Done()
+
+		return ctx.Err()
+	})
+
+	if err := bus.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := bus.Publish(t.Context(), registered{}); err != nil {
+		t.Fatal(err)
+	}
+
+	<-started
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if err := bus.Shutdown(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("want the ctx error, got %v", err)
 	}
 }

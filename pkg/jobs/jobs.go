@@ -32,7 +32,10 @@ import (
 //go:embed migrations/*.sql
 var Migrations embed.FS
 
+// Options holds a Queue's dependencies and settings.
 type Options struct {
+	DB DB // required
+
 	// Zero values get the defaults noted.
 	Workers      int           // goroutines running jobs; DefaultWorkers
 	PollInterval time.Duration // how often idle workers look for jobs; DefaultPollInterval
@@ -86,8 +89,8 @@ type DB interface {
 	dbtx.Transactor
 }
 
-// Queue enqueues jobs and, through Run, works on them. Register handlers and
-// recurring jobs before Run.
+// Queue enqueues jobs and, between Start and Shutdown, works on them.
+// Register handlers and recurring jobs before Start.
 type Queue struct {
 	*core
 	conn dbtx.Conn
@@ -105,7 +108,10 @@ type core struct {
 	every    map[string]recurring
 	started  bool
 
-	wake chan struct{}
+	wake       chan struct{}
+	wg         sync.WaitGroup     // workers
+	stopClaims context.CancelFunc // set by Start: workers stop claiming
+	stop       context.CancelFunc // set by Start: running jobs are cancelled
 }
 
 type handler struct {
@@ -118,19 +124,24 @@ type recurring struct {
 	job      msg.Message
 }
 
-func New(db DB, opts Options) *Queue {
+// New builds a Queue; it panics without Options.DB.
+func New(opts Options) *Queue {
+	if opts.DB == nil {
+		panic("jobs: Options.DB is required")
+	}
+
 	opts = opts.withDefaults()
 
 	q := &Queue{
 		core: &core{
-			db:       db,
+			db:       opts.DB,
 			opts:     opts,
 			log:      opts.Logger,
 			handlers: map[string]*handler{},
 			every:    map[string]recurring{},
 			wake:     make(chan struct{}, 1),
 		},
-		conn: db.Conn(),
+		conn: opts.DB.Conn(),
 	}
 
 	Handle(q, "cleanup", q.cleanup)
@@ -140,8 +151,8 @@ func New(db DB, opts Options) *Queue {
 }
 
 // Handle registers fn as the one handler for jobs of kind T, under a name
-// used in logs. Call it while wiring the app, before Run; registering a kind
-// twice or after Run panics. Payloads that don't decode fail permanently.
+// used in logs. Call it while wiring the app, before Start; registering a kind
+// twice or after Start panics. Payloads that don't decode fail permanently.
 func Handle[T msg.Message](q *Queue, name string, fn msg.Handler[T]) {
 	kind := msg.KindOf[T]()
 
@@ -149,7 +160,7 @@ func Handle[T msg.Message](q *Queue, name string, fn msg.Handler[T]) {
 	defer q.mu.Unlock()
 
 	if q.started {
-		panic("jobs: Handle after Run")
+		panic("jobs: Handle after Start")
 	}
 
 	if _, ok := q.handlers[kind]; ok {
@@ -177,7 +188,7 @@ func Every(q *Queue, interval time.Duration, job msg.Message) {
 	defer q.mu.Unlock()
 
 	if q.started {
-		panic("jobs: Every after Run")
+		panic("jobs: Every after Start")
 	}
 
 	q.every[job.Kind()] = recurring{interval: interval, job: job}

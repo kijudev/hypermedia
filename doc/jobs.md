@@ -16,7 +16,7 @@ func (Welcome) Kind() string { return "mail.welcome" }
 
 ## Handling
 
-Register the one handler per kind while wiring, before `Run`; the name shows up in logs:
+Register the one handler per kind while wiring, before `Start`; the name shows up in logs:
 
 ```go
 jobs.Handle(q, "send-welcome", func(ctx context.Context, j mail.Welcome) error {
@@ -77,16 +77,21 @@ The queue itself runs `jobs.cleanup` hourly: done jobs older than `KeepDone` and
 ## Setup
 
 ```go
-opts := cfg.Jobs // jobs.Options from JOBS_* settings
-opts.Logger = logging.Module(logger, "jobs")
-queue := jobs.New(db, opts) // db is *sqlite.DB
+queue := jobs.New(jobs.Options{
+	DB:      db, // *sqlite.DB; required
+	Logger:  logging.Module(logger, "jobs"),
+	Workers: cfg.Jobs.Workers,
+	// ... other settings from cfg.Jobs
+})
 
 migrate.Module{Name: "jobs", FS: jobs.Migrations}
-run.Component{Name: "jobs", Run: queue.Run} // after events, before http
+err := queue.Start(ctx)   // after bus.Start; schedules recurring jobs, starts workers
+err = queue.Shutdown(ctx) // after the HTTP server, before bus.Shutdown
 ```
 
 | Option         | Default | Meaning                                  |
 | -------------- | ------- | ---------------------------------------- |
+| `DB`           | -       | required; `New` panics without it        |
 | `Workers`      | 4       | jobs running at once                     |
 | `PollInterval` | 1s      | how often idle workers look for due jobs |
 | `Timeout`      | 5m      | per run; the job's context ends then     |
@@ -104,7 +109,7 @@ run.Component{Name: "jobs", Run: queue.Run} // after events, before http
 | Lost worker   | a job whose lock expired on its last attempt (e.g. it crashed the process) is `failed` with "worker lost", never run again |
 | Stale runs    | outcomes are recorded only if the job wasn't claimed again meanwhile (checked by attempt number)                           |
 | Unknown kinds | left alone, e.g. jobs from a newer version of the app                                                                      |
-| Shutdown      | no new claims; running jobs get until `run.Deadline`, then are cancelled and put back without using an attempt             |
+| Shutdown      | no new claims; running jobs get until `Shutdown`'s ctx ends, then are cancelled and put back without using an attempt             |
 
 ## Table
 

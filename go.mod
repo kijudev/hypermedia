@@ -5,6 +5,8 @@ go 1.27.4
 tool github.com/a-h/templ/cmd/templ
 
 require (
+	github.com/a-h/templ v0.3.1118 // direct
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/starfederation/datastar-go v1.2.2
 	modernc.org/sqlite v1.64.0
@@ -13,7 +15,6 @@ require (
 require (
 	github.com/CAFxX/httpcompression v0.0.9 // indirect
 	github.com/a-h/parse v0.0.42 // indirect
-	github.com/a-h/templ v0.3.1118 // indirect; direct
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cli/browser v1.3.0 // indirect

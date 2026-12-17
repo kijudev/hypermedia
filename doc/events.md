@@ -10,7 +10,7 @@ func (UserRegistered) Kind() string { return "auth.user_registered" }
 
 err := bus.Publish(ctx, auth.UserRegistered{UserID: u.ID, Email: u.Email})
 
-// wiring (internal/app/modules.go, register), before run.Run
+// wiring (cmd/web/app.go, registerEventHandlers), before bus.Start
 events.Handle(bus, "send-welcome", func(ctx context.Context, e auth.UserRegistered) error {
 	_, err := q.Enqueue(ctx, mail.Welcome{UserID: e.UserID, To: e.Email})
 
@@ -26,10 +26,9 @@ bus := events.New(events.Options{
 	Logger: logging.Module(logger, "events"),
 })
 // ... events.Handle calls ...
-run.Component{Name: "events", Run: bus.Run} // before anything that publishes
+err := bus.Start(ctx)   // before anything that publishes; never fails
+err = bus.Shutdown(ctx) // after everything that publishes; drains until ctx ends
 ```
-
-Under `run.Run` the bus drains until `run.Deadline`; `DrainTimeout` (default 5s) applies only outside it.
 
 ## Behaviour
 
@@ -42,13 +41,13 @@ Under `run.Run` the bus drains until `run.Deadline`; `DrainTimeout` (default 5s)
 | Handler ctx | keeps the publisher's values (request ID, log attributes), not its cancellation                                                                            |
 | Errors      | logged with `kind` and `handler`; the handler continues                                                                                                    |
 | Panics      | turned into errors (`msg.Call`) and logged; the handler continues                                                                                          |
-| Shutdown    | new `Publish` calls get `ErrClosed`; queued events are handled until `run.Deadline`, then handler contexts are cancelled and what's left is logged as lost |
+| Shutdown    | new `Publish` calls get `ErrClosed`; queued events are handled until `Shutdown`'s ctx ends, then handler contexts are cancelled, what's left is logged as lost and `ctx.Err()` is returned |
 
 ## Rules
 
 - **Events are lost on a crash.** A handler for anything that must happen (email, billing) only enqueues a job; the job is durable.
 - **Handlers are fast.** A slow handler fills its queue and makes `Publish` wait, which slows the request that published.
-- **Register while wiring.** `events.Handle` after `Run` panics.
+- **Register while wiring.** `events.Handle` after `Start` panics.
 - **Name handlers** after what they do (`send-welcome`); the name shows up in logs.
 - **Event types live in the publishing module** (`auth.UserRegistered`); kinds are past-tense facts (`auth.user_registered`), see [msg.md](msg.md).
 

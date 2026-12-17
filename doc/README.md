@@ -5,7 +5,7 @@ Short guides to the template's building blocks. Each page covers what a package 
 | Page                       | Package                         | What it covers                                                |
 | -------------------------- | ------------------------------- | ------------------------------------------------------------- |
 | [layout.md](layout.md)     | -                               | Directory layout, tooling, `just` recipes                     |
-| [config.md](config.md)     | `pkg/env`, `internal/config`    | Typed settings from the environment and `.env`                |
+| [config.md](config.md)     | `pkg/env`, `cmd/web/config.go`  | Typed settings from the environment and `.env`                |
 | [apperr.md](apperr.md)     | `pkg/apperr`                    | Application errors: kinds, user messages, field errors        |
 | [validate.md](validate.md) | `pkg/validate`                  | Input validation builders, nesting with dot paths             |
 | [clock.md](clock.md)       | `pkg/clock`                     | Current time through an interface; fake clock for tests       |
@@ -14,7 +14,6 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [dbtx.md](dbtx.md)         | `pkg/dbtx`                      | Transactions across repositories with `WithTx`                |
 | [migrate.md](migrate.md)   | `pkg/migrate`                   | Per-module SQL migrations with goose                          |
 | [logging.md](logging.md)   | `pkg/logging`                   | slog: TRACE..ERROR, per-module levels, context attributes     |
-| [run.md](run.md)           | `pkg/run`                       | Starting and stopping components, graceful shutdown           |
 | [events.md](events.md)     | `pkg/events`                    | In-memory async typed events, drain on shutdown               |
 | [jobs.md](jobs.md)         | `pkg/jobs`                      | Durable SQLite job queue: retries, schedules, outbox          |
 | [msg.md](msg.md)           | `pkg/msg`                       | What events and jobs share: kinds, handlers, permanent errors |

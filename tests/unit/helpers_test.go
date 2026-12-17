@@ -1,9 +1,7 @@
-// Package unit tests the pkg/ and internal/ packages through their exported
-// APIs.
+// Package unit tests the pkg/ packages through their exported APIs.
 package unit
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -72,21 +70,4 @@ func eventually(t *testing.T, what string, tick func(), cond func() bool) {
 	}
 
 	t.Fatalf("timed out waiting for %s", what)
-}
-
-// runInBackground runs fn(ctx) until the test ends or stop is called, and
-// returns stop, which cancels it and waits for its error.
-func runInBackground(t *testing.T, fn func(ctx context.Context) error) (stop func() error) {
-	t.Helper()
-
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan error, 1)
-
-	go func() { done <- fn(ctx) }()
-
-	return func() error {
-		cancel()
-
-		return <-done
-	}
 }
