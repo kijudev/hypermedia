@@ -30,6 +30,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Database: repositories hold a `dbtx.Conn` and have `WithTx`; services own transactions via `Tx` (doc/dbtx.md). Each module embeds its own goose migrations (doc/migrate.md).
 - Logging: services get `logging.Module(logger, "name")` in their constructor and always use the `*Context` methods (request attributes travel in ctx); `logging.Trace` for TRACE; errors via `logging.Err(err)`; never log secrets (doc/logging.md). Long-running parts are `run.Component`s, listed after what they depend on: they stop in reverse order (doc/run.md).
 - Events (`pkg/events`) are in-memory and lost on a crash: handlers for important work only enqueue a job (doc/events.md).
+- Jobs (`pkg/jobs`) run at least once: handlers must be safe to repeat; job kinds are stable strings; enqueue with `WithTx` next to the business write (doc/jobs.md).
 - Validate input with `pkg/validate` (doc/validate.md); field names are dot paths (`items.0.name`). Field errors are codes + params (JSON-friendly), never text.
 - Messages for config and parse errors never include the value (it may be a secret).
 - Pure modern CSS, no Tailwind.

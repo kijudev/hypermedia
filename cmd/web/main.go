@@ -11,6 +11,7 @@ import (
 
 	"hypermedia/internal/config"
 	"hypermedia/pkg/events"
+	"hypermedia/pkg/jobs"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/migrate"
 	"hypermedia/pkg/run"
@@ -47,7 +48,9 @@ func start() error {
 	defer db.Close()
 
 	// Each module's migrations are added here as it lands, in dependency order.
-	applied, err := migrate.Up(ctx, db.Write)
+	applied, err := migrate.Up(ctx, db.Write,
+		migrate.Module{Name: "jobs", FS: jobs.Migrations},
+	)
 	for _, m := range applied {
 		logger.Info("migrated", "module", m.Module, "file", m.Path, "took", m.Duration)
 	}
@@ -58,9 +61,17 @@ func start() error {
 
 	bus := events.New(events.Options{Logger: logging.Module(logger, "events")})
 
-	// Modules subscribe to the bus here, before run.Run starts it.
+	queue := jobs.New(db, jobs.Options{
+		Workers:    cfg.JobWorkers,
+		KeepDone:   cfg.JobsKeepDone,
+		KeepFailed: cfg.JobsKeepFailed,
+		Logger:     logging.Module(logger, "jobs"),
+	})
 
-	srv := &http.Server{
+	// Modules subscribe to the bus and register job handlers here, before
+	// run.Run starts them.
+
+	server := &http.Server{
 		Addr:              cfg.ServerAddr,
 		Handler:           routes(db),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -74,7 +85,8 @@ func start() error {
 	// component comes after it.
 	return run.Run(ctx, run.Options{ShutdownTimeout: cfg.ShutdownTimeout, Logger: logging.Module(logger, "run")},
 		run.Component{Name: "events", Run: bus.Run},
-		run.Component{Name: "http", Run: run.HTTPServer(srv)},
+		run.Component{Name: "jobs", Run: queue.Run},
+		run.Component{Name: "http", Run: run.HTTPServer(server)},
 	)
 }
 

@@ -27,6 +27,9 @@ type Config struct {
 	LogFormat       logging.Format
 	LogSource       bool
 	ShutdownTimeout time.Duration
+	JobWorkers      int
+	JobsKeepDone    time.Duration
+	JobsKeepFailed  time.Duration
 }
 
 func Load() (Config, error) {
@@ -54,6 +57,9 @@ func Load() (Config, error) {
 			logging.FormatPretty, logging.FormatText, logging.FormatJSON),
 		LogSource:       env.Bool("LOG_SOURCE", source),
 		ShutdownTimeout: env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		JobWorkers:      env.Int("JOB_WORKERS", 4),
+		JobsKeepDone:    env.Duration("JOBS_KEEP_DONE", 7*24*time.Hour),
+		JobsKeepFailed:  env.Duration("JOBS_KEEP_FAILED", 30*24*time.Hour),
 	}
 
 	if err := env.Err(); err != nil {

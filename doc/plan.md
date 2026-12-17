@@ -84,45 +84,12 @@ Scope: core only. Not yet: password reset, email verification, login throttling.
 
 ## Supporting parts (decided)
 
-### pkg/jobs
-
-Durable queue in SQLite, at-least-once delivery (handlers must be safe to run twice).
-
-```sql
-jobs  id TEXT PK (job_...), queue, kind, payload JSON,
-      status (pending | running | done | failed), attempts, max_attempts,
-      run_at, locked_until, last_error, unique_key UNIQUE NULL, created_at, finished_at
-      INDEX(status, queue, run_at)
-```
-
-```go
-// A job type is a struct with a stable kind name (stored in the DB, so not derived from the Go type name).
-type Welcome struct{ To string }
-func (Welcome) Kind() string { return "mail.welcome" }
-
-jobs.Handle(q, func(ctx context.Context, j mail.Welcome) error { ... })
-jobs.Enqueue(ctx, q, mail.Welcome{To: email}, jobs.Delay(time.Minute), jobs.Unique("welcome:"+id))
-q.WithTx(tx).Enqueue(ctx, mail.Welcome{...})       // in the same dbtx transaction as the business write
-jobs.Every(q, time.Hour, auth.SweepSessions{})     // recurring
-```
-
-- Claim: one `UPDATE ... RETURNING` on the writer sets `running` and `locked_until`.
-- Crash recovery: a job whose lock expired is claimable again.
-- Failure: retry with exponential backoff plus jitter; `failed` after `max_attempts`.
-- Workers: `JOB_WORKERS` goroutines; an enqueue in this process wakes them, otherwise they poll about every second.
-- Transactional enqueue (outbox): `q.WithTx(tx).Enqueue(...)` inside a `dbtx` transaction, next to the business write.
-- History: done jobs deleted after `JOBS_KEEP_DONE` (7 days), failed after `JOBS_KEEP_FAILED` (30 days), by a recurring cleanup job.
-- Migrations ship with the package (`goose_jobs`).
-
 ### pkg/mail
 
 - `Mailer` interface: `Send(ctx, Message) error`.
 - Console mailer for dev (logs the message); SMTP later.
 - Sending goes through a job, never inline in a request.
 
-### Config additions
-
-`JOB_WORKERS`, `JOBS_KEEP_DONE`, `JOBS_KEEP_FAILED`.
 
 ## Build order
 
@@ -130,7 +97,7 @@ jobs.Every(q, time.Hour, auth.SweepSessions{})     // recurring
 2. ~~`pkg/dbtx`, `pkg/sqlite`, `pkg/migrate`~~ done
 3. ~~Logging, `pkg/run`; `cmd/web` gets graceful shutdown~~ done
 4. ~~`pkg/events`~~ done
-5. `pkg/jobs` (with cleanup job)
+5. ~~`pkg/jobs` (with cleanup job)~~ done
 6. `pkg/mail` (console)
 7. `pkg/password`
 8. `pkg/auth`: migrations, repository, service; session sweep as a recurring job

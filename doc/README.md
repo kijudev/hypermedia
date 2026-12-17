@@ -16,6 +16,7 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [logging.md](logging.md)   | `pkg/logging`                   | slog: TRACE..ERROR, per-module levels, context attributes     |
 | [run.md](run.md)           | `pkg/run`                       | Starting and stopping components, graceful shutdown           |
 | [events.md](events.md)     | `pkg/events`                    | In-memory async typed events, drain on shutdown               |
+| [jobs.md](jobs.md)         | `pkg/jobs`                      | Durable SQLite job queue: retries, schedules, outbox          |
 
 [plan.md](plan.md) holds what is decided but not built yet.
 

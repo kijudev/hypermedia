@@ -23,6 +23,9 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 | `LOG_FORMAT`       | `pretty` (dev), `json` (prod) | `pretty`, `text`, `json`                                                 |
 | `LOG_SOURCE`       | `true` (dev), `false` (prod)  | add file:line to log lines                                               |
 | `SHUTDOWN_TIMEOUT` | `10s`                         | time running work gets to finish on shutdown                             |
+| `JOB_WORKERS`      | `4`                           | jobs running at once ([jobs.md](jobs.md))                                |
+| `JOBS_KEEP_DONE`   | `168h`                        | how long done jobs stay in the table                                     |
+| `JOBS_KEEP_FAILED` | `720h`                        | how long failed jobs stay in the table                                   |
 
 ## Using it
 
