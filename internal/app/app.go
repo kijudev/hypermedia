@@ -48,7 +48,8 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	jobsOpts.Logger = logging.Module(logger, "jobs")
 	a.jobs = jobs.New(db, jobsOpts)
 
-	a.register()
+	a.registerEventHandlers()
+	a.registerJobHandlers()
 
 	a.server = &http.Server{
 		Addr:              cfg.Server.Addr,

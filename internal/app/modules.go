@@ -14,6 +14,8 @@ func (a *App) migrations() []migrate.Module {
 	}
 }
 
-// register subscribes event handlers and registers job handlers and
-// recurring jobs, before Run starts the bus and the queue.
-func (a *App) register() {}
+// registerEventHandlers subscribes event handlers before Run starts the bus and the queue.
+func (a *App) registerEventHandlers() {}
+
+// registerJobHandlers registers job handlers and recurring jobs, before Run starts the queue.
+func (a *App) registerJobHandlers() {}
