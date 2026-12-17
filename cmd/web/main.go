@@ -7,10 +7,17 @@ import (
 
 	"github.com/starfederation/datastar-go/datastar"
 	_ "modernc.org/sqlite"
+
+	"hypermedia/internal/config"
 )
 
 func main() {
-	db, err := sql.Open("sqlite", "file:app.db?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)")
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	db, err := sql.Open("sqlite", "file:"+cfg.DBPath+"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -32,6 +39,6 @@ func main() {
 		sse.PatchElementTempl(Hello(version))
 	})
 
-	log.Println("listening on http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	log.Printf("listening on %s (%s)", cfg.ServerAddr, cfg.AppMode)
+	log.Fatal(http.ListenAndServe(cfg.ServerAddr, mux))
 }

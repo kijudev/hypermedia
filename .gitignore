@@ -2,3 +2,4 @@ bin/
 *_templ.go
 *.db
 .direnv/
+.env

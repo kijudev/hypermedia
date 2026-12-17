@@ -7,14 +7,14 @@ gen:
 
 # run the server
 run: gen
-    go run .
+    go run ./cmd/web
 
 # live reload templ + go
 dev:
-    go tool templ generate --watch --proxy="http://localhost:8080" --cmd="go run ."
+    go tool templ generate --watch --proxy="http://localhost:8080" --cmd="go run ./cmd/web"
 
 build: gen
-    go build -o bin/app .
+    go build -o bin/web ./cmd/web
 
 fmt:
     go tool templ fmt .
@@ -24,4 +24,5 @@ tidy:
     go mod tidy
 
 clean:
-    rm -rf bin *_templ.go app.db
+    rm -rf bin app.db*
+    find . -name '*_templ.go' -delete
