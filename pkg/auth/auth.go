@@ -107,13 +107,17 @@ type Repository interface {
 
 	DeleteSession(ctx context.Context, id string) error
 	DeleteSessionByTokenHash(ctx context.Context, tokenHash []byte) error
+
 	// DeleteUserSession deletes one session only if it belongs to userID.
 	DeleteUserSession(ctx context.Context, userID, id string) (deleted bool, err error)
+
 	// DeleteUserSessions deletes all of a user's sessions except exceptID
 	// ("" deletes all).
 	DeleteUserSessions(ctx context.Context, userID, exceptID string) error
+
 	// TrimSessions keeps a user's keep most recently seen sessions.
 	TrimSessions(ctx context.Context, userID string, keep int) error
+
 	// DeleteExpiredSessions deletes sessions past expires_at or last seen
 	// before idleCutoff.
 	DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) (int64, error)

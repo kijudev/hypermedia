@@ -1,12 +1,13 @@
 package main
 
-templ index() {
+// layout is the page shell: head, styles and Datastar.
+templ layout(title string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>hypermedia</title>
+			<title>{ title }</title>
 			<script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.5/bundles/datastar.js"></script>
 			<style>
 				@layer reset, base;
@@ -21,6 +22,15 @@ templ index() {
 				}
 
 				@layer base {
+					.error-slot {
+						color: light-dark(#b00020, #ff8a80);
+						font-size: 0.875rem;
+
+						&:empty {
+							display: none;
+						}
+					}
+
 					:root {
 						color-scheme: light dark;
 						--bg: light-dark(#fafafa, #111);
@@ -56,11 +66,18 @@ templ index() {
 			</style>
 		</head>
 		<body>
-			<h1>hypermedia</h1>
-			<button data-on:click="@get('/hello')">Ping server</button>
-			<p id="hello"></p>
+			{ children... }
 		</body>
 	</html>
+}
+
+templ index() {
+	@layout("hypermedia") {
+		<h1>hypermedia</h1>
+		<button data-on:click="@get('/hello')">Ping server</button>
+		<p id="hello"></p>
+		@formError()
+	}
 }
 
 templ hello(sqliteVersion string) {

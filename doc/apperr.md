@@ -12,7 +12,7 @@
 Rules:
 
 - Any error that is not an `*apperr.Error` counts as `KindInternal`. Forgetting to wrap fails safe: the user sees a generic message, details stay in the logs.
-- `apperr` knows nothing about HTTP. Mapping kinds to status codes lives in the web layer, in one place.
+- `apperr` knows nothing about HTTP. Mapping kinds to status codes lives in the web layer, in one place: `web.Status` ([web.md](web.md#errors)).
 - Never put internal details (SQL, paths, IDs of other users) in `Message`.
 
 ## Kinds

@@ -27,7 +27,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Minimal dependencies: prefer a small piece of own code in `pkg/` over a library.
 - Explicit over magic: no reflection-driven config, no globals; pass dependencies down from `main`.
 - A package's constructor takes one `Options` struct holding its dependencies (DB, logger, clock) and settings: `jobs.New(jobs.Options{DB: db, Logger: ...})`. The app's `Config` holds plain values and never embeds a package's `Options`; wiring copies them over.
-- Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in the web layer.
+- Errors that can reach a user are `*apperr.Error` (see doc/apperr.md). Kinds map to HTTP only in `web.Status`; handlers pass any error to the app's error renderer (doc/web.md).
 - Database: repositories hold a `dbtx.Conn` and have `WithTx`; services own transactions via `Tx` (doc/dbtx.md). Each module embeds its own goose migrations (doc/migrate.md).
 - Logging: services get `logging.Module(logger, "name")` in their constructor and always use the `*Context` methods (request attributes travel in ctx); `logging.Trace` for TRACE; errors via `logging.Err(err)`; never log secrets (doc/logging.md). Long-running parts implement `Start(ctx) error` and `Shutdown(ctx) error` (the `service` interface in `cmd/web/main.go`); `main.go` lists them after what they use, `run` starts them in order and shuts them down in reverse, sharing one `ShutdownTimeout`. A service that fails while running calls `fail(err)` (`context.WithCancelCause`) to trigger shutdown.
 - Events and jobs are `msg.Message`s with a stable `Kind()` (`module.snake_case`); both register with `Handle(x, "name", fn)` (doc/msg.md).

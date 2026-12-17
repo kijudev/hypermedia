@@ -27,7 +27,7 @@ Scope stays core: no password reset, email verification or login throttling yet.
 
 ## Later
 
-- Web layer: cookies, error rendering with Datastar (middleware, CSRF and request IDs are done: [web.md](web.md))
+- Web layer: cookies (middleware, CSRF, request IDs and error rendering are done: [web.md](web.md))
 - Live updates: events -> Datastar SSE
 - Login throttling (rate limiter), password reset, email verification
 - Health endpoint, SQLite backups (`VACUUM INTO` as a recurring job)

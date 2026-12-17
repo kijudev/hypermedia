@@ -6,7 +6,7 @@
 //	r.Use(
 //		web.RequestID,
 //		web.AccessLog(log),
-//		web.Recover(log),
+//		web.Recover(log, renderError),
 //		http.NewCrossOriginProtection().Handler,
 //		web.SecureHeaders,
 //		web.MaxBody(web.DefaultMaxBody),
@@ -83,9 +83,10 @@ func AccessLog(log *slog.Logger) func(http.Handler) http.Handler {
 }
 
 // Recover turns a panic in a handler into a logged error with its stack and
-// a 500 response, so one bad request can't crash the server.
+// a 500 response, so one bad request can't crash the server. The response is
+// written by render with ErrPanic, or as plain text if render is nil.
 // http.ErrAbortHandler is passed on: it is net/http's way to abort a response.
-func Recover(log *slog.Logger) func(http.Handler) http.Handler {
+func Recover(log *slog.Logger, render func(w http.ResponseWriter, r *http.Request, err error)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
@@ -100,7 +101,14 @@ func Recover(log *slog.Logger) func(http.Handler) http.Handler {
 
 				log.ErrorContext(r.Context(), "handler panicked",
 					logging.Err(fmt.Errorf("panic: %v", p)), "stack", string(debug.Stack()))
-				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+
+				if render == nil {
+					http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+
+					return
+				}
+
+				render(w, r, ErrPanic)
 			}()
 
 			next.ServeHTTP(w, r)

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/starfederation/datastar-go/datastar"
 
+	"hypermedia/pkg/apperr"
 	"hypermedia/pkg/logging"
 	"hypermedia/pkg/sqlite"
 	"hypermedia/pkg/web"
@@ -23,15 +25,21 @@ type routesDeps struct {
 
 // routes returns the app's HTTP handlers.
 func routes(d routesDeps) http.Handler {
+	errs := errorRenderer{log: d.Log}
+
 	router := chi.NewRouter()
 	router.Use(
 		web.RequestID,        // first, so every log line below carries request_id
 		web.AccessLog(d.Log), // sees the status Recover writes
-		web.Recover(d.Log),
+		web.Recover(d.Log, errs.render),
 		http.NewCrossOriginProtection().Handler, // CSRF: rejects cross-origin unsafe requests
 		web.SecureHeaders,
 		web.MaxBody(web.DefaultMaxBody),
 	)
+
+	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		errs.render(w, r, apperr.NotFound("Page not found."))
+	})
 
 	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		if err := index().Render(r.Context(), w); err != nil {
@@ -42,8 +50,7 @@ func routes(d routesDeps) http.Handler {
 	router.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
 		var version string
 		if err := d.DB.Read.QueryRowContext(r.Context(), "SELECT sqlite_version()").Scan(&version); err != nil {
-			http.Error(w, "database error", http.StatusInternalServerError)
-			d.Log.ErrorContext(r.Context(), "hello", logging.Err(err))
+			errs.render(w, r, fmt.Errorf("hello: %w", err))
 
 			return
 		}
