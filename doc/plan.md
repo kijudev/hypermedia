@@ -4,18 +4,7 @@ What is decided but not built yet. When a part is built, move its details to its
 
 ## Auth (decided)
 
-Each piece is its own package. The web layer (cookies, middleware, CSRF) comes later.
-
-### pkg/password
-
-- `Hasher` interface: `Hash(pw)`, `Verify(pw, hash) (ok, needsRehash bool, err error)`.
-- `Argon2id(Params)`: PHC string (`$argon2id$v=19$m=19456,t=2,p=1$salt$hash`), constant-time compare. Defaults (OWASP): 19 MiB, t=2, p=1, 16-byte salt, 32-byte key; settable from config.
-- Rehash on login when stored parameters are outdated.
-- `Policy` returns a code, not text:
-  - 8 to 256 characters, no composition rules (NIST 800-63B)
-  - embedded common-password blocklist
-  - must not equal or contain the email's local part
-- Dependency: `golang.org/x/crypto`.
+Each piece is its own package; password hashing and policy live in `pkg/secure` (`secure.Passwords`, `CheckPassword`). The web layer (cookies, middleware, CSRF) comes later.
 
 ### pkg/auth
 
@@ -78,18 +67,9 @@ Scope: core only. Not yet: password reset, email verification, login throttling.
 
 1. Public `ses_...` ID next to the token hash, so the sessions list never exposes the hash?
 2. Email taken: `Invalid` with field `email: taken` (shown next to the input) or `Conflict`?
-3. Blocklist source: SecLists top 10k common passwords (MIT, about 80 KB)?
+3. ~~Blocklist source~~ SecLists 10k, filtered to 8+ characters (about 19 KB), see [secure.md](secure.md)
 4. Accept `7d` in config durations, or keep Go's `168h`?
 5. Does sign-up log the user in straight away?
-
-## Supporting parts (decided)
-
-### pkg/mail
-
-- `Mailer` interface: `Send(ctx, Message) error`.
-- Console mailer for dev (logs the message); SMTP later.
-- Sending goes through a job, never inline in a request.
-
 
 ## Build order
 
@@ -98,8 +78,8 @@ Scope: core only. Not yet: password reset, email verification, login throttling.
 3. ~~Logging, `pkg/run`; `cmd/web` gets graceful shutdown~~ done
 4. ~~`pkg/events`~~ done
 5. ~~`pkg/jobs` (with cleanup job)~~ done
-6. `pkg/mail` (console)
-7. `pkg/password`
+6. ~~`pkg/mail` (console)~~ done ([mail.md](mail.md))
+7. ~~Passwords, in `pkg/secure`~~ done ([secure.md](secure.md))
 8. `pkg/auth`: migrations, repository, service; session sweep as a recurring job
 9. A `doc/` page per package as each lands; config additions
 
