@@ -22,7 +22,6 @@ type Message interface {
 	Kind() string
 }
 
-// Handler handles one message.
 type Handler[T Message] func(ctx context.Context, m T) error
 
 // KindOf returns the kind of message type T.

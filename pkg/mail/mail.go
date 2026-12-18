@@ -13,8 +13,6 @@ import (
 	"log/slog"
 )
 
-// Message is one email. Text is required; HTML is an optional alternative
-// for clients that show it.
 type Message struct {
 	To      string
 	Subject string
@@ -22,18 +20,14 @@ type Message struct {
 	HTML    string
 }
 
-// Mailer sends a message. Implementations must be safe for concurrent use.
 type Mailer interface {
 	Send(ctx context.Context, m Message) error
 }
 
 type ConsoleOptions struct {
-	Logger *slog.Logger // defaults to slog.Default()
+	Logger *slog.Logger
 }
 
-// Console is a Mailer for development: it logs each message, body included,
-// instead of sending it, so links in emails can be followed from the log.
-// Never use it in production: bodies may hold secrets (reset links).
 type Console struct {
 	log *slog.Logger
 }

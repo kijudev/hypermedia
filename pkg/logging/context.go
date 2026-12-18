@@ -29,7 +29,6 @@ func WithAttrs(ctx context.Context, args ...any) context.Context {
 	return context.WithValue(ctx, attrsKey{}, attrs)
 }
 
-// Attrs returns the attributes added to ctx with WithAttrs.
 func Attrs(ctx context.Context) []slog.Attr {
 	if ctx == nil {
 		return nil

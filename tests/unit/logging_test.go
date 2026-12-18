@@ -16,7 +16,7 @@ func TestModuleLevelsAndContextAttrs(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	root := logging.New(logging.Options{Format: logging.FormatText, Levels: levels, Out: &buf})
+	root := logging.NewLogger(logging.Options{Format: logging.FormatText, Levels: levels, Out: &buf})
 	jobsLog := logging.Module(root, "jobs")
 	ctx := logging.WithAttrs(t.Context(), "request_id", "r1")
 

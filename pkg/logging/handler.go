@@ -10,7 +10,7 @@ import (
 type handler struct {
 	next   slog.Handler
 	levels Levels
-	level  slog.Level // for this logger's module
+	level  slog.Level
 }
 
 func (h *handler) Enabled(_ context.Context, level slog.Level) bool {

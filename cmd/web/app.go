@@ -35,7 +35,7 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 		return nil, err
 	}
 
-	a.Bus = events.New(events.Options{Logger: logging.Module(logger, "events")})
+	a.Bus = events.NewBus(events.Options{Logger: logging.Module(logger, "events")})
 
 	a.Jobs = jobs.New(jobs.Options{
 		DB:         db,

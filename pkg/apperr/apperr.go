@@ -15,7 +15,7 @@ import (
 type Kind uint8
 
 const (
-	KindInternal Kind = iota // zero value: unknown errors are internal
+	KindInternal Kind = iota
 	KindInvalid
 	KindNotFound
 	KindConflict
@@ -63,14 +63,10 @@ func Forbidden(msg string) *Error    { return New(KindForbidden, msg) }
 func Unavailable(msg string) *Error  { return New(KindUnavailable, msg) }
 func RateLimited(msg string) *Error  { return New(KindRateLimited, msg) }
 
-// Invalid reports bad input; msg is for problems with the input as a whole.
 func Invalid(msg string, fields ...FieldError) *Error {
 	return &Error{Kind: KindInvalid, Message: msg, Fields: fields}
 }
 
-// Wrap returns a copy of e with the cause set, so shared errors stay intact:
-//
-//	return apperr.NotFound("post not found").Wrap(err)
 func (e *Error) Wrap(err error) *Error {
 	c := *e
 	c.Err = err
@@ -80,7 +76,6 @@ func (e *Error) Wrap(err error) *Error {
 
 func (e *Error) Unwrap() error { return e.Err }
 
-// Error is the log form: "kind: message [field:code, ...]: cause".
 func (e *Error) Error() string {
 	var b strings.Builder
 	b.WriteString(e.Kind.String())
@@ -112,7 +107,6 @@ func (e *Error) Error() string {
 	return b.String()
 }
 
-// As finds the first *Error in err's chain.
 func As(err error) (*Error, bool) {
 	var e *Error
 	ok := errors.As(err, &e)
@@ -120,8 +114,6 @@ func As(err error) (*Error, bool) {
 	return e, ok
 }
 
-// KindOf returns the kind of the first *Error in err's chain, KindInternal
-// if there is none. A nil error has no kind and also returns KindInternal.
 func KindOf(err error) Kind {
 	if e, ok := As(err); ok {
 		return e.Kind
@@ -130,7 +122,6 @@ func KindOf(err error) Kind {
 	return KindInternal
 }
 
-// Is reports whether err's chain carries an *Error of the given kind.
 func Is(err error, kind Kind) bool {
 	e, ok := As(err)
 

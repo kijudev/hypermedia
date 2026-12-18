@@ -19,7 +19,7 @@ const testMaxBody = 8
 
 func TestMiddlewareRecoversAndLogsWithRequestID(t *testing.T) {
 	var logs bytes.Buffer
-	log := logging.New(logging.Options{Format: logging.FormatJSON, Out: &logs})
+	log := logging.NewLogger(logging.Options{Format: logging.FormatJSON, Out: &logs})
 
 	var seenID string
 	var rendered error

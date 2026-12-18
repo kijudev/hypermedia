@@ -9,9 +9,6 @@ type FieldError struct {
 	Params map[string]any `json:"params,omitempty"`
 }
 
-// Field builds a FieldError; params are key/value pairs, like slog:
-//
-//	apperr.Field("name", "min_len", "min", 3)
 func Field(field, code string, params ...any) FieldError {
 	fe := FieldError{Field: field, Code: code}
 	if len(params) == 0 {
@@ -35,14 +32,12 @@ func Field(field, code string, params ...any) FieldError {
 	return fe
 }
 
-// Fields collects field errors, in the order they were added.
 type Fields []FieldError
 
 func (fs *Fields) Add(field, code string, params ...any) {
 	*fs = append(*fs, Field(field, code, params...))
 }
 
-// Has reports whether field already has an error.
 func (fs Fields) Has(field string) bool {
 	for _, f := range fs {
 		if f.Field == field {
@@ -53,8 +48,6 @@ func (fs Fields) Has(field string) bool {
 	return false
 }
 
-// Err returns nil when there are no field errors, otherwise an Invalid
-// error carrying them; msg is for problems with the input as a whole.
 func (fs Fields) Err(msg string) error {
 	if len(fs) == 0 {
 		return nil

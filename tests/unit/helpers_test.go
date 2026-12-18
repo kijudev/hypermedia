@@ -26,7 +26,7 @@ const (
 
 // quietLog discards everything; tests assert on behaviour, not log lines.
 func quietLog() *slog.Logger {
-	return logging.New(logging.Options{Out: io.Discard})
+	return logging.NewLogger(logging.Options{Out: io.Discard})
 }
 
 // newDB opens a fresh database file in a temp dir with every module's

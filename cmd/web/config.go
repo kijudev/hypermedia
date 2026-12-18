@@ -68,7 +68,7 @@ type AuthConfig struct {
 // loadConfig reads settings from the environment, falling back to .env, and
 // reports every bad one at once.
 func loadConfig() (Config, error) {
-	src, err := env.FromOS(dotenvFile)
+	src, err := env.LoadFromOS(dotenvFile)
 	if err != nil {
 		return Config{}, err
 	}

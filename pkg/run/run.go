@@ -32,9 +32,8 @@ type Service interface {
 }
 
 type Options struct {
-	// ShutdownTimeout is shared by every Shutdown; DefaultShutdownTimeout.
 	ShutdownTimeout time.Duration
-	Logger          *slog.Logger // defaults to slog.Default()
+	Logger          *slog.Logger
 }
 
 func (o Options) withDefaults() Options {
@@ -80,7 +79,6 @@ func Run(ctx context.Context, opts Options, services ...Service) error {
 	return errors.Join(err, shutdown(ctx, opts, services))
 }
 
-// shutdown stops services in reverse order; together they get the timeout.
 func shutdown(ctx context.Context, opts Options, services []Service) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), opts.ShutdownTimeout)
 	defer cancel()
@@ -98,8 +96,6 @@ func shutdown(ctx context.Context, opts Options, services []Service) error {
 	return err
 }
 
-// Wait waits for wg until ctx ends; then it returns ctx.Err() without
-// waiting further. Shutdown methods use it to drain within their deadline.
 func Wait(ctx context.Context, wg *sync.WaitGroup) error {
 	finished := make(chan struct{})
 	go func() {

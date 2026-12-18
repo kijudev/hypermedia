@@ -29,7 +29,6 @@ type Module struct {
 	FS   fs.FS
 }
 
-// Result is one applied migration.
 type Result struct {
 	Module   string
 	Version  int64
@@ -37,9 +36,6 @@ type Result struct {
 	Duration time.Duration
 }
 
-// Up applies every pending migration, module by module in the given order.
-// It stops at the first failure; a failed migration is rolled back, earlier
-// ones stay applied. Run it on the writer.
 func Up(ctx context.Context, db *sql.DB, modules ...Module) ([]Result, error) {
 	var applied []Result
 
@@ -61,7 +57,7 @@ func up(ctx context.Context, db *sql.DB, m Module) ([]Result, error) {
 		return nil, err
 	}
 
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, fsys,
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, fsys,
 		goose.WithTableName(tablePrefix+m.Name),
 		goose.WithDisableGlobalRegistry(true),
 	)
@@ -69,8 +65,7 @@ func up(ctx context.Context, db *sql.DB, m Module) ([]Result, error) {
 		return nil, err
 	}
 
-	// No p.Close(): it closes db, which belongs to the caller.
-	results, err := p.Up(ctx)
+	results, err := provider.Up(ctx)
 
 	applied := make([]Result, 0, len(results))
 	for _, r := range results {

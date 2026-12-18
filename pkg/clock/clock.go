@@ -11,13 +11,10 @@ type Clock interface {
 	Now() time.Time
 }
 
-// System is the real clock.
 type System struct{}
 
 func (System) Now() time.Time { return time.Now() }
 
-// Fake is a clock for tests: time stands still until Set or Advance.
-// It is safe for concurrent use.
 type Fake struct {
 	mu  sync.Mutex
 	now time.Time

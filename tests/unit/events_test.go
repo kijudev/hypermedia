@@ -18,7 +18,7 @@ type ctxKey struct{}
 const eventCount = 20
 
 func TestEventsDeliveredInOrder(t *testing.T) {
-	bus := events.New(events.Options{Buffer: 2, Logger: quietLog()})
+	bus := events.NewBus(events.Options{Buffer: 2, Logger: quietLog()})
 
 	var mu sync.Mutex
 	var got []int
@@ -68,7 +68,7 @@ func TestEventsDeliveredInOrder(t *testing.T) {
 }
 
 func TestEventsShutdownCancelsStuckHandler(t *testing.T) {
-	bus := events.New(events.Options{Logger: quietLog()})
+	bus := events.NewBus(events.Options{Logger: quietLog()})
 
 	started := make(chan struct{})
 	events.Handle(bus, "stuck", func(ctx context.Context, e registered) error {

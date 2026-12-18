@@ -18,29 +18,24 @@ import (
 	"hypermedia/pkg/apperr"
 )
 
-// Source looks up settings and collects errors along the way.
 type Source struct {
 	lookup func(key string) (string, bool)
 	errs   []error
 }
 
-// New creates a Source backed by an arbitrary lookup, e.g. a map in tests.
-func New(lookup func(key string) (string, bool)) *Source {
+func NewSource(lookup func(key string) (string, bool)) *Source {
 	return &Source{lookup: lookup}
 }
 
-// FromMap creates a Source backed by a fixed set of values.
-func FromMap(vars map[string]string) *Source {
-	return New(func(key string) (string, bool) {
+func LoadFromMap(vars map[string]string) *Source {
+	return NewSource(func(key string) (string, bool) {
 		v, ok := vars[key]
 
 		return v, ok
 	})
 }
 
-// FromOS creates a Source backed by the process environment, falling back to
-// the given .env files. The real environment wins; among files, later ones win.
-func FromOS(files ...string) (*Source, error) {
+func LoadFromOS(files ...string) (*Source, error) {
 	merged := map[string]string{}
 
 	for _, path := range files {
@@ -54,7 +49,7 @@ func FromOS(files ...string) (*Source, error) {
 		}
 	}
 
-	return New(func(key string) (string, bool) {
+	return NewSource(func(key string) (string, bool) {
 		if v, ok := os.LookupEnv(key); ok {
 			return v, true
 		}
@@ -65,7 +60,6 @@ func FromOS(files ...string) (*Source, error) {
 	}), nil
 }
 
-// Err returns nil, or an apperr.Internal wrapping every recorded problem.
 func (e *Source) Err() error {
 	if len(e.errs) == 0 {
 		return nil
@@ -78,7 +72,6 @@ func (e *Source) fail(key string, err error) {
 	e.errs = append(e.errs, fmt.Errorf("%s: %w", key, err))
 }
 
-// get returns the trimmed value; empty counts as unset.
 func (e *Source) get(key string) (string, bool) {
 	v, ok := e.lookup(key)
 	v = strings.TrimSpace(v)
@@ -108,8 +101,8 @@ func Parse[T any](e *Source, key string, def T, fail error, parse func(string) (
 	return v
 }
 
-// Must is like Parse, but records ErrRequired when key is unset.
-func Must[T any](e *Source, key string, fail error, parse func(string) (T, error)) T {
+// MustParse is like Parse, but records ErrRequired when key is unset.
+func MustParse[T any](e *Source, key string, fail error, parse func(string) (T, error)) T {
 	var zero T
 	if _, ok := e.get(key); !ok {
 		e.fail(key, ErrRequired)

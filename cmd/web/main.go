@@ -24,7 +24,7 @@ func start() error {
 		return err
 	}
 
-	logger := logging.New(logging.Options{
+	logger := logging.NewLogger(logging.Options{
 		Levels: cfg.Log.Levels,
 		Format: cfg.Log.Format,
 		Source: cfg.Log.Source,

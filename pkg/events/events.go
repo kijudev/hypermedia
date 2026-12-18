@@ -30,14 +30,11 @@ import (
 	"hypermedia/pkg/run"
 )
 
-// ErrClosed is returned by Publish once the bus is shutting down.
 var ErrClosed = errors.New("events: bus closed")
 
 type Options struct {
-	// Buffer is each handler's queue size; when full, Publish waits.
-	// Defaults to DefaultBuffer.
 	Buffer int
-	Logger *slog.Logger // defaults to slog.Default()
+	Logger *slog.Logger
 }
 
 func (o Options) withDefaults() Options {
@@ -52,22 +49,20 @@ func (o Options) withDefaults() Options {
 	return o
 }
 
-// Bus delivers events to handlers. Register handlers, then Start; Shutdown
-// stops it.
 type Bus struct {
 	opts Options
 	log  *slog.Logger
 
 	mu       sync.RWMutex
-	handlers map[string][]*handler // by kind
+	handlers map[string][]*handler
 	started  bool
 	closed   bool
-	inflight sync.WaitGroup // Publish calls that may still send
+	inflight sync.WaitGroup
 
-	done   chan struct{} // closed when shutdown starts: wakes blocked publishers
-	sealed chan struct{} // closed once no publisher can send any more
+	done   chan struct{}
+	sealed chan struct{}
 	hard   context.Context
-	stop   context.CancelFunc // cancels hard: Shutdown's ctx ended
+	stop   context.CancelFunc
 	wg     sync.WaitGroup
 }
 
@@ -83,7 +78,7 @@ type handler struct {
 	handle func(ctx context.Context, e msg.Message) error
 }
 
-func New(opts Options) *Bus {
+func NewBus(opts Options) *Bus {
 	opts = opts.withDefaults()
 	hard, stop := context.WithCancel(context.Background())
 

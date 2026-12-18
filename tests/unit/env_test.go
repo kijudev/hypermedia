@@ -37,7 +37,7 @@ EMPTY=
 type mode string
 
 func TestLookupsCollectEveryError(t *testing.T) {
-	src := env.FromMap(map[string]string{
+	src := env.LoadFromMap(map[string]string{
 		"PORT": "abc", "MODE": "staging", "TIMEOUT": "5s", "BLANK": "  ",
 	})
 
@@ -64,7 +64,7 @@ func TestLookupsCollectEveryError(t *testing.T) {
 		}
 	}
 
-	if env.FromMap(nil).Err() != nil {
+	if env.LoadFromMap(nil).Err() != nil {
 		t.Error("no problems should mean nil")
 	}
 }
