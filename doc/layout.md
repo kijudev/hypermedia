@@ -10,7 +10,6 @@ cmd/web/       the app, one flat package main:
   routes.go    chi routes: middleware, renderer, sessions, handlers
   auth.go      login, register, logout handlers
   views.go     glue to views: layoutData(r), page(rn, view), errorPage
-  static/      style.css (reset, base, components), embedded and served at /static/
   config.go    settings, grouped by area
   const.go     defaults and limits
 pkg/           reusable code with no app knowledge; most of the template lives here
@@ -27,7 +26,7 @@ Rule of thumb: `pkg/` never imports `cmd/` or `views/`; `views/` never imports `
 - SQLite uses `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`); `-race` needs cgo, so run it with `CGO_ENABLED=1`.
 - Routing uses [chi](https://github.com/go-chi/chi) (`chi.NewRouter` in `cmd/web/routes.go`).
 - Migrations use goose as a library (no CLI needed); see [migrate.md](migrate.md).
-- Datastar's client loads from the jsDelivr CDN in `views/layout.templ`.
+- Datastar's client is vendored in `pkg/ui/static/datastar.js`; `just datastar` refreshes it from `datastar_version` in the justfile.
 - Flakes only see files tracked by git: `git add` new files.
 
 ## Recipes
@@ -41,6 +40,7 @@ Rule of thumb: `pkg/` never imports `cmd/` or `views/`; `views/` never imports `
 | `just build` | build `bin/web`                                                  |
 | `just fmt`   | format templ and Go                                              |
 | `just tidy`  | `go mod tidy`                                                    |
+| `just datastar` | vendor Datastar's client into `pkg/ui` (version from the justfile) |
 | `just clean` | remove `bin/`, the database and generated `*_templ.go`           |
 
 ## Tests

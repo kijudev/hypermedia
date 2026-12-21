@@ -1,13 +1,13 @@
 package views
 
-import "hypermedia/pkg/web"
+import "hypermedia/pkg/ui"
 
 templ LoginPage(l LayoutData) {
 	@layout(l, "Log in") {
 		<section class="card">
 			<h1>Log in</h1>
-			<form method="post" action="/login" data-on:submit="@post('/login', {contentType: 'form'})">
-				@web.FormError()
+			<form method="post" action="/login" data-on:submit={ ui.PostForm("/login") }>
+				@ui.FormError()
 				@field("email", "Email", "email", "email")
 				@field("password", "Password", "password", "current-password")
 				<button type="submit">Log in</button>
@@ -21,8 +21,8 @@ templ RegisterPage(l LayoutData) {
 	@layout(l, "Register") {
 		<section class="card">
 			<h1>Register</h1>
-			<form method="post" action="/register" data-on:submit="@post('/register', {contentType: 'form'})">
-				@web.FormError()
+			<form method="post" action="/register" data-on:submit={ ui.PostForm("/register") }>
+				@ui.FormError()
 				@field("email", "Email", "email", "email")
 				@field("password", "Password", "password", "new-password")
 				<p class="hint">At least 8 characters. Long and unusual beats complex.</p>

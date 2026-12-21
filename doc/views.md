@@ -9,7 +9,12 @@ views/
   index.templ       Index, Hello
   auth.templ        LoginPage, RegisterPage
   components.templ  shared pieces (moving to pkg/ui)
+  assets.go         Asset, Static: the app's embedded files
+  static/
+    style.css       app styles, in layer app on top of ui.css
 ```
+
+`Asset("style.css")` is the hashed URL of an app file; routes mount `Static()` at `StaticPrefix` (`/static/`). Components come from [ui](ui.md).
 
 One file per area; a page and the partials it patches live together.
 

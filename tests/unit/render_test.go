@@ -39,14 +39,19 @@ func datastarRequest(method, target string) *http.Request {
 
 func TestRendererErrorForEachClient(t *testing.T) {
 	rn := newRenderer()
-	invalid := apperr.Invalid("Fix it.", apperr.Field("email", validate.CodeTaken))
+	invalid := apperr.Invalid("Fix <it>.", apperr.Field("items.0.email", validate.CodeTaken))
 
-	// Datastar: 200 with patches for the form slot and the field slot.
+	// Datastar: 200, filling the form slot and the field slot by contents;
+	// the id selector survives dots, the text is escaped.
 	rec := httptest.NewRecorder()
 	rn.Error(rec, datastarRequest(http.MethodPost, "/"), invalid)
 
 	body := rec.Body.String()
-	for _, want := range []string{`id="form-error"`, "Fix it.", `id="` + web.FieldErrorID("email") + `"`, "This is already taken."} {
+	for _, want := range []string{
+		`selector [id="` + web.FormErrorID + `"]`, "Fix &lt;it&gt;.",
+		`selector [id="` + web.FieldErrorID("items.0.email") + `"]`, "This is already taken.",
+		"mode inner",
+	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("datastar patch lacks %q:\n%s", want, body)
 		}

@@ -1,6 +1,9 @@
 package views
 
-import "hypermedia/pkg/auth"
+import (
+	"hypermedia/pkg/auth"
+	"hypermedia/pkg/ui"
+)
 
 // LayoutData is what the page shell needs on every page; handlers build it
 // per request.
@@ -16,8 +19,9 @@ templ layout(l LayoutData, title string) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title }</title>
-			<script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.5/bundles/datastar.js"></script>
-			<link rel="stylesheet" href="/static/style.css"/>
+			<link rel="stylesheet" href={ ui.Asset("ui.css") }/>
+			<link rel="stylesheet" href={ Asset("style.css") }/>
+			<script type="module" src={ ui.Asset("datastar.js") }></script>
 		</head>
 		<body>
 			<header class="site">
@@ -25,7 +29,7 @@ templ layout(l LayoutData, title string) {
 				<nav>
 					if l.User != nil {
 						<span>{ l.User.Email }</span>
-						<form method="post" action="/logout" data-on:submit="@post('/logout', {contentType: 'form'})">
+						<form method="post" action="/logout" data-on:submit={ ui.PostForm("/logout") }>
 							<button type="submit" class="link">Log out</button>
 						</form>
 					} else {

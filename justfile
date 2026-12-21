@@ -1,3 +1,5 @@
+datastar_version := "1.0.5"
+
 default:
     @just --list
 
@@ -26,6 +28,17 @@ fmt:
 
 tidy:
     go mod tidy
+
+# vendor Datastar's client into pkg/ui (bump datastar_version first)
+datastar version=datastar_version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=pkg/ui/static/datastar.js
+    js=$(curl -fsSL https://cdn.jsdelivr.net/gh/starfederation/datastar@{{version}}/bundles/datastar.js)
+    {
+        echo "// Datastar {{version}} (https://data-star.dev), vendored by \`just datastar\`."
+        grep -v '^//# sourceMappingURL=' <<<"$js"
+    } > "$out"
 
 clean:
     rm -rf bin app.db*

@@ -1,6 +1,6 @@
 package views
 
-import "hypermedia/pkg/web"
+import "hypermedia/pkg/ui"
 
 templ Index(l LayoutData) {
 	@layout(l, "hypermedia") {
@@ -12,9 +12,9 @@ templ Index(l LayoutData) {
 				<h1>hypermedia</h1>
 				<p>Go, templ, Datastar and SQLite. <a href="/register">Create an account</a> to try the login flow.</p>
 			}
-			<button data-on:click="@get('/hello')">Ping server</button>
+			<button data-on:click={ ui.Get("/hello") }>Ping server</button>
 			<p id="hello"></p>
-			@web.FormError()
+			@ui.FormError()
 		</section>
 	}
 }

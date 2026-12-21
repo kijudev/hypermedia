@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"html"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -122,21 +123,35 @@ func (rn *Renderer) Error(w http.ResponseWriter, r *http.Request, err error) {
 
 // patchError clears every error slot on the page, then fills the form slot
 // and the slots of failing fields. The status is 200: Datastar ignores the
-// body of any other.
+// body of any other. Slots are filled by their contents, so their markup
+// stays with the templates.
 func (rn *Renderer) patchError(w http.ResponseWriter, r *http.Request, err error) {
 	sse := datastar.NewSSE(w, r)
 
 	errs := []error{
-		sse.RemoveElement("." + errorSlotClass + " > *"),
-		sse.PatchElementTempl(errorSlot(formErrorID, Message(err))),
+		sse.RemoveElement("." + ErrorSlotClass + " > *"),
+		fillSlot(sse, FormErrorID, Message(err)),
 	}
 
 	for _, f := range Fields(err) {
-		errs = append(errs, sse.PatchElementTempl(errorSlot(FieldErrorID(f.Field), rn.opts.FieldText(f))))
+		errs = append(errs, fillSlot(sse, FieldErrorID(f.Field), rn.opts.FieldText(f)))
 	}
 
 	rn.written(r, "patch error", errors.Join(errs...))
 }
+
+// fillSlot sets the contents of the error slot with id to text. The selector
+// matches the id attribute, since field ids contain dots ("error-items.0.name").
+func fillSlot(sse *datastar.ServerSentEventGenerator, id, text string) error {
+	return sse.PatchElements(
+		"<span>"+html.EscapeString(text)+"</span>",
+		datastar.WithSelector(`[id="`+cssStringEscaper.Replace(id)+`"]`),
+		datastar.WithMode(datastar.ElementPatchModeInner),
+	)
+}
+
+// cssStringEscaper escapes text for a double-quoted CSS string.
+var cssStringEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 
 // written logs a failed write: at DEBUG when the client is gone (nothing to
 // fix), at ERROR otherwise (a broken template).

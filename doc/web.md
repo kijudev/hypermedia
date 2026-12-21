@@ -68,13 +68,7 @@ if err != nil {
 | `Accept: text/html`          | real status + `ErrorPage` with the request ID                                  |
 | anything else                | real status + JSON (`WriteJSONError`)                                          |
 
-Templates mark where errors go with the slot components:
-
-```templ
-<input name="email" aria-describedby={ web.FieldErrorID("email") }/>
-@web.FieldError("email")   // <p id="error-email" class="error-slot"></p>
-@web.FormError()           // <p id="form-error" ...>, one per page
-```
+Templates mark where errors go with the slot components of [ui](ui.md#error-slots). `pkg/web` owns only the contract both sides use: `ErrorSlotClass`, `FormErrorID` and `FieldErrorID(field)`. Slots are filled by their contents (`<span>` with the escaped text) through an `[id="..."]` selector, so ids with dots work and the slot markup lives only in `pkg/ui`.
 
 `FieldMessage(f)` is the English text for every `validate.Code*` and `secure.Code*` code; a new code gets a case there (a test checks each has one).
 
@@ -90,6 +84,17 @@ The only place error kinds meet HTTP. Everything here works on any error; non-`a
 | `WriteJSONError(w, err)`| status + `{"kind", "message", "fields"}`; fields stay codes and params          |
 | `IsDatastar(r)`         | whether Datastar sent the request (`Datastar-Request: true`)                    |
 | `ErrPanic`              | what `Recover` renders; already logged, so `Error` skips logging it             |
+
+## Assets
+
+`web.NewAssets(fsys, prefix)` serves static files (usually embedded) under `prefix` with content-hashed URLs. It hashes every file once (it panics if `fsys` can't be read, which embedded files never fail).
+
+| Method          | Does                                                                          |
+| --------------- | ----------------------------------------------------------------------------- |
+| `a.URL(name)`   | `prefix + name + "?v=<hash>"`; an unknown name gets no hash (its link 404s)  |
+| `a.ServeHTTP`   | serves known files only (no directory listings); `Cache-Control: immutable` for a year with the current hash, `no-cache` without or with an old one |
+
+[ui](ui.md#assets) and [views](views.md) each wrap one around their embedded `static/`.
 
 ## Server
 

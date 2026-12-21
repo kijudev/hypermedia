@@ -1,6 +1,9 @@
 package views
 
-import "hypermedia/pkg/web"
+import (
+	"hypermedia/pkg/ui"
+	"hypermedia/pkg/web"
+)
 
 // field is a labelled input with its error slot.
 templ field(name, label, inputType, autocomplete string) {
@@ -14,6 +17,6 @@ templ field(name, label, inputType, autocomplete string) {
 			aria-describedby={ web.FieldErrorID(name) }
 			required
 		/>
-		@web.FieldError(name)
+		@ui.FieldError(name)
 	</div>
 }

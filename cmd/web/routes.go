@@ -1,7 +1,6 @@
 package main
 
 import (
-	"embed"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -12,12 +11,10 @@ import (
 	"hypermedia/pkg/auth"
 	"hypermedia/pkg/auth/authweb"
 	"hypermedia/pkg/sqlite"
+	"hypermedia/pkg/ui"
 	"hypermedia/pkg/web"
 	"hypermedia/views"
 )
-
-//go:embed static
-var staticFiles embed.FS
 
 // routesDeps is what the handlers need.
 type routesDeps struct {
@@ -42,7 +39,8 @@ func routes(d routesDeps) http.Handler {
 	)
 
 	// Static files need no session: skip its database lookups.
-	router.Handle("/static/*", http.FileServerFS(staticFiles))
+	router.Handle(ui.StaticPrefix+"*", ui.Static())
+	router.Handle(views.StaticPrefix+"*", views.Static())
 
 	// The 404 page shares the layout, which shows the current user.
 	router.NotFound(sessions.Load(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
