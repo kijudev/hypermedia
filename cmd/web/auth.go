@@ -3,12 +3,12 @@ package main
 import (
 	"net/http"
 
-	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
 	"hypermedia/pkg/auth"
 	"hypermedia/pkg/auth/authweb"
 	"hypermedia/pkg/web"
+	"hypermedia/views"
 )
 
 // authHandlers are the login, register and logout routes.
@@ -19,17 +19,11 @@ type authHandlers struct {
 }
 
 func (h authHandlers) mount(router chi.Router) {
-	router.With(h.sessions.RequireGuest).Get("/login", h.page(loginPage()))
+	router.With(h.sessions.RequireGuest).Get("/login", page(h.rn, views.LoginPage))
 	router.Post("/login", h.login)
-	router.With(h.sessions.RequireGuest).Get("/register", h.page(registerPage()))
+	router.With(h.sessions.RequireGuest).Get("/register", page(h.rn, views.RegisterPage))
 	router.Post("/register", h.register)
 	router.Post("/logout", h.logout)
-}
-
-func (h authHandlers) page(c templ.Component) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		h.rn.Page(w, r, c)
-	}
 }
 
 func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {

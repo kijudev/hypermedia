@@ -1,9 +1,15 @@
-package main
+package views
 
-import "hypermedia/pkg/auth/authweb"
+import "hypermedia/pkg/auth"
+
+// LayoutData is what the page shell needs on every page; handlers build it
+// per request.
+type LayoutData struct {
+	User *auth.User // nil for guests
+}
 
 // layout is the page shell: head, styles and Datastar.
-templ layout(title string) {
+templ layout(l LayoutData, title string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -17,8 +23,8 @@ templ layout(title string) {
 			<header class="site">
 				<a href="/" class="brand">hypermedia</a>
 				<nav>
-					if u, ok := authweb.CurrentUser(ctx); ok {
-						<span>{ u.Email }</span>
+					if l.User != nil {
+						<span>{ l.User.Email }</span>
 						<form method="post" action="/logout" data-on:submit="@post('/logout', {contentType: 'form'})">
 							<button type="submit" class="link">Log out</button>
 						</form>

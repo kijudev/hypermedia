@@ -4,6 +4,7 @@
 
 ```go
 rn := web.NewRenderer(web.RendererOptions{ErrorPage: errorPage, Logger: log})
+// errorPage: func(r, status, message, requestID) templ.Component
 
 router.Use(
 	web.RequestID,        // first, so every log line below carries request_id
@@ -46,7 +47,7 @@ Handlers write every response through the `Renderer`; it logs what fails to writ
 
 | Option      | Default        | Meaning                                                              |
 | ----------- | -------------- | -------------------------------------------------------------------- |
-| `ErrorPage` | -              | required: `func(status, message, requestID) templ.Component`         |
+| `ErrorPage` | -              | required: `func(r, status, message, requestID) templ.Component`; `r` lets the page build its layout data |
 | `FieldText` | `FieldMessage` | text for a field error; pass your own to translate                   |
 | `Logger`    | `slog.Default` |                                                                      |
 

@@ -13,6 +13,7 @@ import (
 	"hypermedia/pkg/auth/authweb"
 	"hypermedia/pkg/sqlite"
 	"hypermedia/pkg/web"
+	"hypermedia/views"
 )
 
 //go:embed static
@@ -53,9 +54,7 @@ func routes(d routesDeps) http.Handler {
 
 		authHandlers{auth: d.Auth, rn: rn, sessions: sessions}.mount(router)
 
-		router.Get("/", func(w http.ResponseWriter, r *http.Request) {
-			rn.Page(w, r, index())
-		})
+		router.Get("/", page(rn, views.Index))
 
 		router.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
 			var version string
@@ -65,7 +64,7 @@ func routes(d routesDeps) http.Handler {
 				return
 			}
 
-			rn.Patch(w, r, hello(version))
+			rn.Patch(w, r, views.Hello(version))
 		})
 	})
 

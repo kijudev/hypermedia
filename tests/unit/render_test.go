@@ -18,7 +18,7 @@ import (
 )
 
 // testErrorPage renders "<status>: <message>" as the HTML error page.
-func testErrorPage(status int, message, _ string) templ.Component {
+func testErrorPage(_ *http.Request, status int, message, _ string) templ.Component {
 	return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
 		_, err := fmt.Fprintf(w, "%d: %s", status, message)
 

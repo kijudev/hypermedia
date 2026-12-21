@@ -14,8 +14,9 @@ import (
 )
 
 type RendererOptions struct {
-	// ErrorPage renders the HTML error page for browsers; required.
-	ErrorPage func(status int, message, requestID string) templ.Component
+	// ErrorPage renders the HTML error page for browsers; required. It gets
+	// the request so the page can show what the layout needs (e.g. the user).
+	ErrorPage func(r *http.Request, status int, message, requestID string) templ.Component
 
 	// FieldText is the text for a field error; defaults to FieldMessage.
 	FieldText func(apperr.FieldError) string
@@ -113,7 +114,7 @@ func (rn *Renderer) Error(w http.ResponseWriter, r *http.Request, err error) {
 		w.Header().Set("Content-Type", htmlContentType)
 		w.WriteHeader(status)
 
-		rn.written(r, "render error page", rn.opts.ErrorPage(status, Message(err), RequestIDFrom(ctx)).Render(ctx, w))
+		rn.written(r, "render error page", rn.opts.ErrorPage(r, status, Message(err), RequestIDFrom(ctx)).Render(ctx, w))
 	default:
 		WriteJSONError(w, err)
 	}

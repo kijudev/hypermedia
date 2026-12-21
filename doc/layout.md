@@ -3,22 +3,22 @@
 Go + templ + Datastar + SQLite, with a Nix dev shell and `just`.
 
 ```
+views/         the app's markup, package views (see views.md); shared by any cmd/*
 cmd/web/       the app, one flat package main:
   main.go      config, logger, app, then run.Run with the services in order
   app.go       wiring: database, migrations, events, jobs; modules plug in at the bottom
   routes.go    chi routes: middleware, renderer, sessions, handlers
   auth.go      login, register, logout handlers
+  views.go     glue to views: layoutData(r), page(rn, view), errorPage
   static/      style.css (reset, base, components), embedded and served at /static/
   config.go    settings, grouped by area
   const.go     defaults and limits
-  layout.templ the page shell; components.templ shared pieces; errors.templ the error page
-  *.templ      pages
 pkg/           reusable code with no app knowledge; most of the template lives here
 tests/         tests, kept outside the source tree
 doc/           these docs
 ```
 
-Rule of thumb: `pkg/` never imports `cmd/`. If something in `pkg/` needs app details, pass them in.
+Rule of thumb: `pkg/` never imports `cmd/` or `views/`; `views/` never imports `cmd/`. If something in `pkg/` needs app details, pass them in.
 
 ## Tooling
 
@@ -27,7 +27,7 @@ Rule of thumb: `pkg/` never imports `cmd/`. If something in `pkg/` needs app det
 - SQLite uses `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`); `-race` needs cgo, so run it with `CGO_ENABLED=1`.
 - Routing uses [chi](https://github.com/go-chi/chi) (`chi.NewRouter` in `cmd/web/routes.go`).
 - Migrations use goose as a library (no CLI needed); see [migrate.md](migrate.md).
-- Datastar's client loads from the jsDelivr CDN in `cmd/web/layout.templ`.
+- Datastar's client loads from the jsDelivr CDN in `views/layout.templ`.
 - Flakes only see files tracked by git: `git add` new files.
 
 ## Recipes

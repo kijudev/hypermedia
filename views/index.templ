@@ -1,16 +1,13 @@
-package main
+package views
 
-import (
-	"hypermedia/pkg/auth/authweb"
-	"hypermedia/pkg/web"
-)
+import "hypermedia/pkg/web"
 
-templ index() {
-	@layout("hypermedia") {
+templ Index(l LayoutData) {
+	@layout(l, "hypermedia") {
 		<section class="card">
-			if u, ok := authweb.CurrentUser(ctx); ok {
+			if l.User != nil {
 				<h1>Welcome back</h1>
-				<p>You are logged in as { u.Email }.</p>
+				<p>You are logged in as { l.User.Email }.</p>
 			} else {
 				<h1>hypermedia</h1>
 				<p>Go, templ, Datastar and SQLite. <a href="/register">Create an account</a> to try the login flow.</p>
@@ -22,6 +19,7 @@ templ index() {
 	}
 }
 
-templ hello(sqliteVersion string) {
+// Hello replaces #hello on the index page.
+templ Hello(sqliteVersion string) {
 	<p id="hello">Hello from Go - SQLite { sqliteVersion }</p>
 }

@@ -1,9 +1,9 @@
-package main
+package views
 
 import "hypermedia/pkg/web"
 
-templ loginPage() {
-	@layout("Log in") {
+templ LoginPage(l LayoutData) {
+	@layout(l, "Log in") {
 		<section class="card">
 			<h1>Log in</h1>
 			<form method="post" action="/login" data-on:submit="@post('/login', {contentType: 'form'})">
@@ -17,8 +17,8 @@ templ loginPage() {
 	}
 }
 
-templ registerPage() {
-	@layout("Register") {
+templ RegisterPage(l LayoutData) {
+	@layout(l, "Register") {
 		<section class="card">
 			<h1>Register</h1>
 			<form method="post" action="/register" data-on:submit="@post('/register', {contentType: 'form'})">

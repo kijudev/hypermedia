@@ -18,6 +18,7 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [msg.md](msg.md)           | `pkg/msg`                       | What events and jobs share: kinds, handlers, permanent errors |
 | [mail.md](mail.md)         | `pkg/mail`                      | Mailer interface; console mailer for dev                      |
 | [auth.md](auth.md)         | `pkg/auth`, `pkg/auth/authweb`  | Email/password login, server-side sessions, cookie middleware |
+| [views.md](views.md)       | `views`                         | App markup: page shell, pages, partials; data passed explicitly |
 | [web.md](web.md)           | `pkg/web`                       | Middleware, renderer (pages, patches, errors), HTTP server    |
 | [run.md](run.md)           | `pkg/run`                       | Start services in order, stop in reverse on signal or failure |
 

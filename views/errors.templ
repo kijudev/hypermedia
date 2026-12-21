@@ -1,10 +1,10 @@
-package main
+package views
 
 import "strconv"
 
-// errorPage is the HTML page web.Renderer shows browsers for an error.
-templ errorPage(status int, message, requestID string) {
-	@layout(strconv.Itoa(status) + " - hypermedia") {
+// ErrorPage is the HTML page web.Renderer shows browsers for an error.
+templ ErrorPage(l LayoutData, status int, message, requestID string) {
+	@layout(l, strconv.Itoa(status)+" - hypermedia") {
 		<section class="card">
 			<h1>{ strconv.Itoa(status) }</h1>
 			<p>{ message }</p>

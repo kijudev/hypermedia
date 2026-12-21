@@ -8,8 +8,9 @@ Read [doc/README.md](doc/README.md) first. It indexes one short page per package
 
 ## Layout
 
-- `cmd/web/` - the app, one flat `package main`: `main.go` (what runs in which order, via `run.Run`), `app.go` (wiring; modules plug in at the bottom: migrations, handlers), `routes.go` (chi routes), `config.go` (settings), `*.templ` (views)
-- `pkg/` - reusable code; most of the template lives here; never imports `cmd/`
+- `cmd/web/` - the app, one flat `package main`: `main.go` (what runs in which order, via `run.Run`), `app.go` (wiring; modules plug in at the bottom: migrations, handlers), `routes.go` (chi routes), `config.go` (settings), `views.go` (layout data for views)
+- `views/` - all app markup in one `package views` (pages, partials, layout, error page); views get data as explicit params, never from ctx (doc/views.md)
+- `pkg/` - reusable code; most of the template lives here; never imports `cmd/` or `views/`
 - `tests/` - tests, outside the source tree
 - `doc/` - package docs
 
