@@ -40,7 +40,7 @@ func TestErrorSlotsMatchTheRenderer(t *testing.T) {
 	html := b.String()
 	for _, want := range []string{
 		`id="` + web.FieldErrorID("items.0.name") + `"`,
-		`id="` + web.FormErrorID + `"`,
+		`id="` + web.FormErrorID("") + `"`,
 		`class="` + web.ErrorSlotClass + `"`,
 	} {
 		if !strings.Contains(html, want) {
@@ -104,10 +104,26 @@ func TestFormGuardsAgainstDoubleSubmit(t *testing.T) {
 		`method="post"`, `action="/login"`,
 		`data-indicator="login._busy"`,
 		`data-on:submit="$login._busy || @post(`,
-		`id="` + web.FormErrorID + `"`,
+		web.FormHeader + `&#39;: &#39;login&#39;`, // the form names itself in its requests
+		`id="` + web.FormErrorID("login") + `"`,
 	} {
 		if !strings.Contains(form, want) {
 			t.Errorf("form lacks %s:\n%s", want, form)
+		}
+	}
+}
+
+func TestConfirmOpensADialogWhoseFormPostsTheAction(t *testing.T) {
+	html := render(t, ui.Confirm(ui.ConfirmProps{ID: "revoke1", Action: "/sessions/1/revoke", Label: "Revoke", Message: "Sure?"}))
+	for _, want := range []string{
+		`command="show-modal" commandfor="revoke1"`, // the trigger
+		`<dialog id="revoke1"`,
+		`action="/sessions/1/revoke"`,
+		`id="` + web.FormErrorID("revoke1Form") + `"`, // errors show in the dialog
+		`type="submit" class="btn danger"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("confirm lacks %s:\n%s", want, html)
 		}
 	}
 }

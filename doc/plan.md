@@ -31,9 +31,9 @@ cmd/web/            handlers + routes only; no .templ files
 - **Combobox**: server-filtered. Input `data-bind` to `$<id>.q`, debounced `@get(optionsURL)`; `ui.ComboboxQuery(r, id)` reads the query from Datastar's signals, `ui.ComboboxOptions(id, opts)` renders the listbox to patch. The chosen value posts as a hidden named input.
 - **Flash/toasts**: Datastar responses append a toast to `#toasts`; redirects carry the message in a short-lived signed cookie, shown and cleared by the next page.
 
-v1 components still to build: Combobox; Dialog, Popover; Toast, Card, Alert, Table, Tabs, Empty state.
+v1 components still to build: Combobox; Toast, Card, Alert, Table, Tabs, Empty state.
 
-Suggested order: (1) ~~`views/` move + `LayoutData`~~ done ([views.md](views.md)), (2) ~~`pkg/ui` skeleton: assets, ui.css split, vendored Datastar, slots, ds helpers~~ done ([ui.md](ui.md)), (3) ~~form basics + gallery~~ done ([ui.md](ui.md#forms)), (4) dialog/popover, (5) combobox, (6) toasts + flash cookie, (7) remaining feedback/layout pieces. Each step gets `doc/ui.md` / `doc/views.md` updates.
+Suggested order: (1) ~~`views/` move + `LayoutData`~~ done ([views.md](views.md)), (2) ~~`pkg/ui` skeleton: assets, ui.css split, vendored Datastar, slots, ds helpers~~ done ([ui.md](ui.md)), (3) ~~form basics + gallery~~ done ([ui.md](ui.md#forms)), (4) ~~dialog/popover~~ done ([ui.md](ui.md#dialogs)), (5) combobox, (6) toasts + flash cookie, (7) remaining feedback/layout pieces. Each step gets `doc/ui.md` / `doc/views.md` updates.
 
 ## Build order
 

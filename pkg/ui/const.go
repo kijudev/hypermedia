@@ -20,3 +20,13 @@ const (
 	defaultInputType  = "text"
 	defaultButtonType = "button"
 )
+
+// Suffixes of a component's part ids: "<id>-title", "<id>-body".
+const (
+	titleSuffix = "-title"
+	bodySuffix  = "-body"
+
+	// confirmFormSuffix names a Confirm's form: "<id>Form", still a JS
+	// identifier for its signals.
+	confirmFormSuffix = "Form"
+)

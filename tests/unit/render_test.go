@@ -49,7 +49,7 @@ func TestRendererErrorForEachClient(t *testing.T) {
 
 	body := rec.Body.String()
 	for _, want := range []string{
-		`selector [id="` + web.FormErrorID + `"]`, "Fix &lt;it&gt;.",
+		`selector [id="` + web.FormErrorID("") + `"]`, "Fix &lt;it&gt;.",
 		`selector [id="` + web.FieldErrorID("items.0.email") + `"]`, "This is already taken.",
 		"mode inner",
 	} {
@@ -192,5 +192,40 @@ func TestRendererFormErrorRendersTheFormAgainWithoutJS(t *testing.T) {
 	// Server errors still get the error page.
 	if rec := post(r, errors.New("boom")); rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "posted=") {
 		t.Errorf("server error: %d %q, want 500 and the error page", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRendererErrorFillsTheSlotOfTheFormNamedInTheHeader(t *testing.T) {
+	r := datastarRequest(http.MethodPost, "/")
+	r.Header.Set(web.FormHeader, "login")
+
+	rec := httptest.NewRecorder()
+	newRenderer().Error(rec, r, apperr.Invalid("Nope."))
+
+	if want := `selector [id="` + web.FormErrorID("login") + `"]`; !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("patch lacks %s:\n%s", want, rec.Body.String())
+	}
+}
+
+func TestRendererCloseDialog(t *testing.T) {
+	rn := newRenderer()
+	row := templ.Raw(`<tr id="row-1"></tr>`)
+
+	// Datastar: the patches, then a script closing the dialog.
+	rec := httptest.NewRecorder()
+	rn.CloseDialog(rec, datastarRequest(http.MethodPost, "/"), "editUser", "/users", row)
+
+	body := rec.Body.String()
+	patch, closing := strings.Index(body, `id="row-1"`), strings.Index(body, `getElementById("editUser")?.close()`)
+	if patch < 0 || closing < patch {
+		t.Errorf("want the row patch, then the close script:\n%s", body)
+	}
+
+	// Plain post: no dialog was open, so a redirect.
+	rec = httptest.NewRecorder()
+	rn.CloseDialog(rec, httptest.NewRequest(http.MethodPost, "/", nil), "editUser", "/users", row)
+
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/users" {
+		t.Errorf("plain post: %d to %q, want 303 to /users", rec.Code, rec.Header().Get("Location"))
 	}
 }

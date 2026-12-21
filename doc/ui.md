@@ -10,6 +10,9 @@ pkg/ui/
   field.templ    Input, Textarea, Select, Checkbox, RadioGroup
   button.templ   Button
   form.templ     Form
+  dialog.templ   Dialog, DialogBody, Confirm
+  popover.templ  Popover, Menu
+  invoke.go      Opens, Closes, Toggles: button attributes for them
   slots.templ    FieldError, FormError
   gallery/       the showcase, mounted at /dev/ui in dev mode
   static/
@@ -70,7 +73,7 @@ Forms keep `method` and `action`, so they still work without JS.
 }
 ```
 
-**Form** posts form-encoded both ways: `method`/`action` without JS, `@post` through Datastar with it. It holds the form error slot (one per page). While its request is in flight `$<id>._busy` is true (the `_` keeps it out of requests): the form is `aria-busy`, its submit buttons spin, and further submits are ignored. `ID` is required and must be a JS identifier.
+**Form** posts form-encoded both ways: `method`/`action` without JS, `@post` through Datastar with it. It holds its own message slot (`#form-error-<id>`): its requests name it in the `X-Form` header, so a page can hold many forms. While its request is in flight `$<id>._busy` is true (the `_` keeps it out of requests): the form is `aria-busy`, its submit buttons spin, and further submits are ignored. `ID` is required and must be a JS identifier.
 
 **Controls** each render label, control, hint and error slot, wired with `aria-describedby`. They embed `ui.Field`:
 
@@ -97,6 +100,48 @@ The handler side: on error, `formError(rn, w, r, err, views.RegisterPage)` in `c
 ## Buttons
 
 `Button(ButtonProps{Variant, Type, Href, Disabled, Attrs})`: a `<button>` (`type="button"` unless set), or an `<a>` styled as one when `Href` is set. Variants: `Primary` (default), `Secondary`, `Danger`, `Ghost`, `Link`.
+
+## Dialogs
+
+```templ
+@ui.Button(ui.ButtonProps{Attrs: ui.Opens("newProject")}) { New project }
+
+@ui.Dialog(ui.DialogProps{ID: "newProject", Title: "New project", Open: f.Posted()}) {
+	@ui.Form(ui.FormProps{ID: "newProjectForm", Action: "/projects", State: f}) { ... }
+}
+```
+
+A native modal `<dialog>` with a title and a close button. Buttons open and close it with HTML's invokers, `ui.Opens(id)` and `ui.Closes(id)` (`commandfor`/`command`): no JS, Escape closes, focus returns to the button.
+
+| Prop           | Meaning                                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| `ID`           | required, a JS identifier; parts are `<id>-title`, `<id>-body`          |
+| `ContentURL`   | lazy: GETs it each time the dialog opens; the handler patches `ui.DialogBody(id)` |
+| `Fallback`     | a lazy dialog's link without JS: a page with the same content           |
+| `LightDismiss` | close on a click outside (`closedby="any"`); off by default so forms keep their input |
+| `Open`         | render it open (non-modal): after a failed post from it without JS     |
+
+A form inside closes the dialog on success with [web.Renderer.CloseDialog](web.md#renderer) (patches, then `close()`; a redirect without JS). Errors fill the slots inside and the dialog stays open.
+
+## Confirm
+
+```templ
+@ui.Confirm(ui.ConfirmProps{ID: "revoke1", Action: "/sessions/1/revoke", Label: "Revoke", Message: "Sign this device out?"})
+```
+
+A button opening a small dialog with the message; only its Danger button posts `Action` (Cancel closes). `Title` and `Confirm` (the button text) default to `Label`; `Trigger` is the opening button's variant. Works without JS. Errors show in the dialog (its form is `<id>Form`); on success answer with `rn.CloseDialog(w, r, id, url)`.
+
+## Popovers and menus
+
+```templ
+@ui.Button(ui.ButtonProps{Variant: ui.Secondary, Attrs: ui.Toggles("rowMenu")}) { Actions }
+@ui.Menu(ui.PopoverProps{ID: "rowMenu"}) {
+	<a href="/projects/1">Open</a>
+	<form method="post" action="/projects/1/archive"><button type="submit">Archive</button></form>
+}
+```
+
+`Popover` is a native popover panel; `Menu` is one listing links and buttons, one per row, reached with Tab (no `role=menu`: a plain list is right for site actions and navigation). `ui.Toggles(id)` makes a button toggle it (`popovertarget`); clicking outside or Escape closes it. CSS anchor positioning places it under its button and flips it near the screen edge; browsers without it show it centered.
 
 ## Layout primitives
 

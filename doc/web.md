@@ -44,6 +44,7 @@ Handlers write every response through the `Renderer`; it logs what fails to writ
 | `rn.Patch(w, r, cs...)` | Datastar element patches; each component replaces the element with its id        |
 | `rn.Redirect(w, r, url)`| a script patch for Datastar, a 303 otherwise                                      |
 | `rn.Error(w, r, err)`   | any error, as the request wants it (below)                                        |
+| `rn.CloseDialog(w, r, id, url, cs...)` | after a successful post from a dialog: patches `cs`, then closes the dialog; a 303 to `url` for plain posts |
 | `rn.FormError(w, r, err, page)` | a failed form post: like `Error`, but plain posts get their form again ([Forms](#forms)) |
 
 | Option      | Default        | Meaning                                                              |
@@ -65,11 +66,11 @@ if err != nil {
 
 | Request                      | Response                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------ |
-| Datastar                     | **200** SSE: clear every `.error-slot`, fill `#form-error` and each failing field's slot. Datastar ignores bodies of non-200 responses. |
+| Datastar                     | **200** SSE: clear every `.error-slot`, fill the message slot of the form named in the `X-Form` header (`#form-error-<id>`, or the page's `#form-error` without it) and each failing field's slot. Datastar ignores bodies of non-200 responses. |
 | `Accept: text/html`          | real status + `ErrorPage` with the request ID                                  |
 | anything else                | real status + JSON (`WriteJSONError`)                                          |
 
-Templates mark where errors go with the slot components of [ui](ui.md#error-slots). `pkg/web` owns only the contract both sides use: `ErrorSlotClass`, `FormErrorID` and `FieldErrorID(field)`. Slots are filled by their contents (`<span>` with the escaped text) through an `[id="..."]` selector, so ids with dots work and the slot markup lives only in `pkg/ui`.
+Templates mark where errors go with the slot components of [ui](ui.md#error-slots). `pkg/web` owns only the contract both sides use: `ErrorSlotClass`, `FormHeader`, `FormErrorID(form)` (`""` for the page's slot) and `FieldErrorID(field)`. Slots are filled by their contents (`<span>` with the escaped text) through an `[id="..."]` selector, so ids with dots work and the slot markup lives only in `pkg/ui`.
 
 `FieldMessage(f)` is the English text for every `validate.Code*` and `secure.Code*` code; a new code gets a case there (a test checks each has one).
 

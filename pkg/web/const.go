@@ -12,8 +12,9 @@ const (
 	// contents before filling the failing ones.
 	ErrorSlotClass = "error-slot"
 
-	// FormErrorID is the id of the form-level error slot.
-	FormErrorID = "form-error"
+	// FormHeader carries the id of the form a Datastar request comes from,
+	// so its message goes to that form's slot (FormErrorID).
+	FormHeader = "X-Form"
 )
 
 // Defaults for ServerOptions.
@@ -35,6 +36,10 @@ const (
 
 	// htmlContentType is the Content-Type of pages.
 	htmlContentType = "text/html; charset=utf-8"
+
+	// formErrorBase is the id of the page-level message slot; a form's own
+	// slot appends "-" and the form's id.
+	formErrorBase = "form-error"
 
 	// fieldErrorPrefix + field name is the id of a field's error slot.
 	fieldErrorPrefix = "error-"

@@ -18,8 +18,8 @@ type FormProps struct {
 	Attrs templ.Attributes
 }
 
-// Form posts form-encoded with and without JS, and holds the page's form
-// error slot. While its request is in flight, $<id>._busy is true: the
+// Form posts form-encoded with and without JS, and holds its own message
+// slot: its requests carry its id (web.FormHeader), so errors land there. While its request is in flight, $<id>._busy is true: the
 // form is aria-busy, its submit buttons show a spinner, and further submits
 // are ignored.
 templ Form(p FormProps) {
@@ -29,10 +29,10 @@ templ Form(p FormProps) {
 		action={ templ.URL(p.Action) }
 		data-indicator={ signalPath(p.ID, busySignal) }
 		data-attr:aria-busy={ Sig(p.ID, busySignal) }
-		data-on:submit={ Sig(p.ID, busySignal) + " || " + PostForm(p.Action) }
+		data-on:submit={ Sig(p.ID, busySignal) + " || " + postFormAs(p.Action, p.ID) }
 		{ p.Attrs... }
 	>
-		@errorSlot(web.FormErrorID, p.State.Message)
+		@errorSlot(web.FormErrorID(p.ID), p.State.Message)
 		{ children... }
 	</form>
 }

@@ -5,6 +5,7 @@ import (
 	"html"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -60,6 +61,17 @@ func FieldErrorID(field string) string {
 	return fieldErrorPrefix + field
 }
 
+// FormErrorID is the id of the message slot of the form with id form
+// ("form-error-login"), or of the page-level slot when form is empty
+// ("form-error").
+func FormErrorID(form string) string {
+	if form == "" {
+		return formErrorBase
+	}
+
+	return formErrorBase + "-" + form
+}
+
 // Page writes c as an HTML page.
 func (rn *Renderer) Page(w http.ResponseWriter, r *http.Request, c templ.Component) {
 	w.Header().Set("Content-Type", htmlContentType)
@@ -89,6 +101,29 @@ func (rn *Renderer) Redirect(w http.ResponseWriter, r *http.Request, url string)
 	}
 
 	http.Redirect(w, r, url, http.StatusSeeOther)
+}
+
+// CloseDialog answers a successful post made from inside a dialog: for
+// Datastar it sends the patches cs (e.g. the updated row), then closes the
+// dialog with id. A plain post had no dialog open (no JS), so it is
+// redirected to url instead.
+func (rn *Renderer) CloseDialog(w http.ResponseWriter, r *http.Request, id, url string, cs ...templ.Component) {
+	if !IsDatastar(r) {
+		http.Redirect(w, r, url, http.StatusSeeOther)
+
+		return
+	}
+
+	sse := datastar.NewSSE(w, r)
+
+	errs := make([]error, 0, len(cs)+1)
+	for _, c := range cs {
+		errs = append(errs, sse.PatchElementTempl(c))
+	}
+
+	errs = append(errs, sse.ExecuteScript("document.getElementById("+strconv.Quote(id)+")?.close()"))
+
+	rn.written(r, "close dialog", errors.Join(errs...))
 }
 
 // Error writes err the way the request wants it: patches for Datastar, an
@@ -121,8 +156,9 @@ func (rn *Renderer) Error(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// patchError clears every error slot on the page, then fills the form slot
-// and the slots of failing fields. The status is 200: Datastar ignores the
+// patchError clears every error slot on the page, then fills the message
+// slot of the form named by FormHeader (the page's when there is none) and
+// the slots of failing fields. The status is 200: Datastar ignores the
 // body of any other. Slots are filled by their contents, so their markup
 // stays with the templates.
 func (rn *Renderer) patchError(w http.ResponseWriter, r *http.Request, err error) {
@@ -130,7 +166,7 @@ func (rn *Renderer) patchError(w http.ResponseWriter, r *http.Request, err error
 
 	errs := []error{
 		sse.RemoveElement("." + ErrorSlotClass + " > *"),
-		fillSlot(sse, FormErrorID, Message(err)),
+		fillSlot(sse, FormErrorID(r.Header.Get(FormHeader)), Message(err)),
 	}
 
 	for _, f := range Fields(err) {

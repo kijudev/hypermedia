@@ -1,6 +1,10 @@
 package ui
 
-import "strings"
+import (
+	"strings"
+
+	"hypermedia/pkg/web"
+)
 
 // Helpers for the Datastar expressions every component repeats. One-off
 // expressions can stay raw strings.
@@ -9,6 +13,13 @@ import "strings"
 // reads r.FormValue: @post('/login', {contentType: 'form'}).
 func PostForm(url string) string {
 	return "@post(" + jsString(url) + ", {contentType: 'form'})"
+}
+
+// postFormAs is PostForm for the Form with id form: the request names it
+// in web.FormHeader, so its message goes to that form's slot.
+func postFormAs(url, form string) string {
+	return "@post(" + jsString(url) + ", {contentType: 'form', headers: {" +
+		jsString(web.FormHeader) + ": " + jsString(form) + "}})"
 }
 
 // Get sends a GET with the page's signals: @get('/hello').

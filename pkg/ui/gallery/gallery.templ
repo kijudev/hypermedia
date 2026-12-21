@@ -1,6 +1,8 @@
 package gallery
 
 import (
+	"strconv"
+
 	"hypermedia/pkg/ui"
 	"hypermedia/pkg/web"
 )
@@ -15,7 +17,7 @@ var withErrors = web.FormState{
 	},
 }
 
-templ galleryPage(formAction string, demo web.FormState) {
+templ galleryPage(prefix string, st states) {
 	<div class="stack gallery">
 		<h1>UI gallery</h1>
 		@section("buttons", "Buttons") {
@@ -68,12 +70,12 @@ templ galleryPage(formAction string, demo web.FormState) {
 				Posts with a delay, then validates on the server. With JS, errors patch in and the button spins;
 				without JS, the page comes back with your values and the errors.
 			</p>
-			@ui.Form(ui.FormProps{ID: formID, Action: formAction, State: demo}) {
-				@ui.Input(ui.InputProps{Field: ui.Field{Name: "name", Label: "Name", State: demo}, Autocomplete: "name"})
-				@ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", State: demo}, Type: "email", Autocomplete: "email"})
-				@ui.Select(ui.SelectProps{Field: ui.Field{Name: "role", Label: "Role", State: demo}, Options: roles, Placeholder: "Pick a role"})
-				@ui.RadioGroup(ui.RadioGroupProps{Field: ui.Field{Name: "plan", Label: "Plan", State: demo}, Options: plans})
-				@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "agree", Label: "I agree to the terms", State: demo}})
+			@ui.Form(ui.FormProps{ID: formID, Action: prefix + formPath, State: st.form}) {
+				@ui.Input(ui.InputProps{Field: ui.Field{Name: "name", Label: "Name", State: st.form}, Autocomplete: "name"})
+				@ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", State: st.form}, Type: "email", Autocomplete: "email"})
+				@ui.Select(ui.SelectProps{Field: ui.Field{Name: "role", Label: "Role", State: st.form}, Options: roles, Placeholder: "Pick a role"})
+				@ui.RadioGroup(ui.RadioGroupProps{Field: ui.Field{Name: "plan", Label: "Plan", State: st.form}, Options: plans})
+				@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "agree", Label: "I agree to the terms", State: st.form}})
 				<div class="cluster">
 					@ui.Button(ui.ButtonProps{Type: "submit"}) {
 						Submit
@@ -84,7 +86,67 @@ templ galleryPage(formAction string, demo web.FormState) {
 				</div>
 			}
 		}
+		@section("dialogs", "Dialogs") {
+			<p class="hint">
+				Native invokers open and close them, with or without JS. The form closes the dialog on success
+				(<code>rn.CloseDialog</code>); the lazy one loads its body each time it opens.
+			</p>
+			<div class="cluster">
+				@ui.Button(ui.ButtonProps{Attrs: ui.Opens(dialogID)}) {
+					Dialog with a form
+				}
+				@ui.Button(ui.ButtonProps{Variant: ui.Secondary, Attrs: ui.Opens(lazyID)}) {
+					Lazy dialog
+				}
+			</div>
+			@ui.Dialog(ui.DialogProps{ID: dialogID, Title: "New project", Open: st.dialog.Posted()}) {
+				@ui.Form(ui.FormProps{ID: dialogID + "Form", Action: prefix + dialogPath, State: st.dialog}) {
+					@ui.Input(ui.InputProps{Field: ui.Field{Name: "title", Label: "Title", Hint: "At least 2 characters.", State: st.dialog}})
+					<div class="cluster actions">
+						@ui.Button(ui.ButtonProps{Variant: ui.Ghost, Attrs: ui.Closes(dialogID)}) {
+							Cancel
+						}
+						@ui.Button(ui.ButtonProps{Type: "submit"}) {
+							Create
+						}
+					</div>
+				}
+			}
+			@ui.Dialog(ui.DialogProps{ID: lazyID, Title: "Lazy dialog", ContentURL: prefix + dialogBodyPath, Fallback: prefix + dialogBodyPath, LightDismiss: true})
+		}
+		@section("confirm", "Confirm") {
+			<div class="cluster">
+				@ui.Confirm(ui.ConfirmProps{ID: confirmOKID, Action: prefix + confirmOKPath, Label: "Revoke", Message: "Sign this device out?", Trigger: ui.Secondary})
+				@ui.Confirm(ui.ConfirmProps{ID: confirmBadID, Action: prefix + confirmBadPath, Label: "Delete", Title: "Delete the project?", Message: "This one fails on the server, to show the error.", Trigger: ui.Danger})
+			</div>
+		}
+		@section("popovers", "Popovers and menus") {
+			<div class="cluster">
+				@ui.Button(ui.ButtonProps{Variant: ui.Secondary, Attrs: ui.Toggles("galleryPopover")}) {
+					Popover
+				}
+				@ui.Popover(ui.PopoverProps{ID: "galleryPopover"}) {
+					<p>Any content. Click outside or press Escape to close.</p>
+				}
+				@ui.Button(ui.ButtonProps{Variant: ui.Secondary, Attrs: ui.Toggles("galleryMenu")}) {
+					Actions &#9662;
+				}
+				@ui.Menu(ui.PopoverProps{ID: "galleryMenu"}) {
+					<a href="#popovers">A link</a>
+					<button type="button">A button</button>
+					<form method="post" action={ templ.URL(prefix + confirmOKPath) }>
+						<button type="submit">A form button</button>
+					</form>
+				}
+			</div>
+		}
 	</div>
+}
+
+templ lazyBody(loads int64) {
+	@ui.DialogBody(lazyID) {
+		<p>Loaded from the server, { strconv.FormatInt(loads, 10) } time(s) so far.</p>
+	}
 }
 
 templ section(id, title string) {

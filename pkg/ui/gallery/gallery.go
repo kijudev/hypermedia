@@ -7,10 +7,12 @@ package gallery
 
 import (
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/a-h/templ"
 
+	"hypermedia/pkg/apperr"
 	"hypermedia/pkg/ui"
 	"hypermedia/pkg/validate"
 	"hypermedia/pkg/web"
@@ -29,7 +31,15 @@ type Options struct {
 }
 
 type gallery struct {
-	opts Options
+	opts  Options
+	loads *atomic.Int64 // how often the lazy dialog loaded, to show it's fresh
+}
+
+// states are the posted states of the page's demo forms; one is set after
+// a failed post without JS.
+type states struct {
+	form   web.FormState
+	dialog web.FormState
 }
 
 // New returns the gallery's handler, serving Prefix and below. It panics
@@ -39,22 +49,26 @@ func New(opts Options) http.Handler {
 		panic("gallery: Options.Prefix, Renderer and Page are required")
 	}
 
-	g := gallery{opts: opts}
+	g := gallery{opts: opts, loads: &atomic.Int64{}}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+opts.Prefix, g.index)
 	mux.HandleFunc("GET "+opts.Prefix+"/{$}", g.index)
 	mux.HandleFunc("POST "+opts.Prefix+formPath, g.submit)
+	mux.HandleFunc("POST "+opts.Prefix+dialogPath, g.dialogSubmit)
+	mux.HandleFunc("GET "+opts.Prefix+dialogBodyPath, g.dialogBody)
+	mux.HandleFunc("POST "+opts.Prefix+confirmOKPath, g.confirmOK)
+	mux.HandleFunc("POST "+opts.Prefix+confirmBadPath, g.confirmBad)
 
 	return mux
 }
 
 func (g gallery) index(w http.ResponseWriter, r *http.Request) {
-	g.opts.Renderer.Page(w, r, g.page(r, web.FormState{}))
+	g.opts.Renderer.Page(w, r, g.page(r, states{}))
 }
 
-func (g gallery) page(r *http.Request, demo web.FormState) templ.Component {
-	return g.opts.Page(r, "UI gallery", galleryPage(g.opts.Prefix+formPath, demo))
+func (g gallery) page(r *http.Request, st states) templ.Component {
+	return g.opts.Page(r, "UI gallery", galleryPage(g.opts.Prefix, st))
 }
 
 // submit validates the demo form after demoDelay: errors go back to the
@@ -75,13 +89,54 @@ func (g gallery) submit(w http.ResponseWriter, r *http.Request) {
 
 	if err := v.Err("Please fix the highlighted fields."); err != nil {
 		g.opts.Renderer.FormError(w, r, err, func(f web.FormState) templ.Component {
-			return g.page(r, f)
+			return g.page(r, states{form: f})
 		})
 
 		return
 	}
 
 	g.opts.Renderer.Redirect(w, r, g.opts.Prefix)
+}
+
+// dialogSubmit validates the dialog's form: errors stay in the dialog,
+// success closes it.
+func (g gallery) dialogSubmit(w http.ResponseWriter, r *http.Request) {
+	v := validate.New()
+	v.String("title", r.FormValue("title")).Required().MinLen(demoMinName)
+
+	if err := v.Err("Please fix the highlighted fields."); err != nil {
+		g.opts.Renderer.FormError(w, r, err, func(f web.FormState) templ.Component {
+			return g.page(r, states{dialog: f})
+		})
+
+		return
+	}
+
+	g.opts.Renderer.CloseDialog(w, r, dialogID, g.opts.Prefix)
+}
+
+// dialogBody is the lazy dialog's content: patched in with JS, a page of
+// its own without (the dialog's Fallback).
+func (g gallery) dialogBody(w http.ResponseWriter, r *http.Request) {
+	body := lazyBody(g.loads.Add(1))
+
+	if web.IsDatastar(r) {
+		g.opts.Renderer.Patch(w, r, body)
+
+		return
+	}
+
+	g.opts.Renderer.Page(w, r, g.opts.Page(r, "Lazy dialog", body))
+}
+
+// confirmOK closes its Confirm: the action went through.
+func (g gallery) confirmOK(w http.ResponseWriter, r *http.Request) {
+	g.opts.Renderer.CloseDialog(w, r, confirmOKID, g.opts.Prefix)
+}
+
+// confirmBad fails, to show an error inside the Confirm's dialog.
+func (g gallery) confirmBad(w http.ResponseWriter, r *http.Request) {
+	g.opts.Renderer.Error(w, r, apperr.Conflict("This was already done."))
 }
 
 var (

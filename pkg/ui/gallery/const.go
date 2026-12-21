@@ -12,6 +12,16 @@ const (
 	// formID is the demo form's id and signal namespace.
 	formID = "galleryDemo"
 
-	// formPath is where the demo form posts, under Options.Prefix.
-	formPath = "/form"
+	// Demo routes, under Options.Prefix.
+	formPath       = "/form"
+	dialogPath     = "/dialog"
+	dialogBodyPath = "/dialog-body"
+	confirmOKPath  = "/confirm/ok"
+	confirmBadPath = "/confirm/fail"
+
+	// Ids of the demo dialogs.
+	dialogID     = "galleryDialog"
+	lazyID       = "galleryLazy"
+	confirmOKID  = "galleryConfirmOk"
+	confirmBadID = "galleryConfirmFail"
 )

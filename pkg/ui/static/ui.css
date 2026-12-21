@@ -280,6 +280,97 @@
 		}
 	}
 
+	/* Dialog: a native modal; the header holds the title and close button. */
+	dialog.dialog {
+		width: min(100% - 2 * var(--space), var(--content));
+		margin: auto;
+		padding: calc(var(--space) * 1.5);
+		background: var(--surface);
+		color: var(--fg);
+		border: 1px solid var(--border);
+		border-radius: calc(var(--radius) * 1.5);
+		box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.25);
+
+		&::backdrop {
+			background: rgb(0 0 0 / 0.4);
+		}
+
+		& > header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--space);
+			margin-bottom: var(--space);
+		}
+
+		& .close {
+			padding: 0.25rem 0.5rem;
+			font-size: 1.25rem;
+			line-height: 1;
+		}
+
+		& .dialog-body,
+		& form {
+			display: grid;
+			gap: var(--space);
+		}
+
+		& .actions {
+			justify-content: flex-end;
+		}
+	}
+
+	/* Popover: a panel next to its button where anchor positioning works,
+	   centered (the browser default) where it doesn't. */
+	[popover].popover {
+		padding: calc(var(--space) * 0.75);
+		background: var(--surface);
+		color: var(--fg);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+
+		@supports (position-area: block-end) {
+			inset: auto;
+			margin: 0.25rem 0;
+			position-area: block-end span-inline-end;
+			position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+		}
+	}
+
+	/* Menu: a popover of links and buttons, one per row. */
+	[popover].menu {
+		display: none;
+		min-width: 10rem;
+		padding: 0.25rem;
+
+		&:popover-open {
+			display: grid;
+		}
+
+		& form {
+			display: contents;
+		}
+
+		& :is(a, button) {
+			display: block;
+			width: 100%;
+			padding: 0.4rem 0.75rem;
+			border: 0;
+			border-radius: calc(var(--radius) * 0.75);
+			background: none;
+			color: var(--fg);
+			font: inherit;
+			text-align: start;
+			text-decoration: none;
+
+			&:hover,
+			&:focus-visible {
+				background: color-mix(in oklch, transparent, var(--fg) 8%);
+			}
+		}
+	}
+
 	.field {
 		display: grid;
 		gap: 0.25rem;

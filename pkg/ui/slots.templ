@@ -9,10 +9,10 @@ templ FieldError(field string) {
 	@errorSlot(web.FieldErrorID(field), "")
 }
 
-// FormError is the slot for a form's overall message (or any error of a
-// Datastar action on the page). One per page.
+// FormError is the page-level message slot, for errors of Datastar actions
+// outside a Form (a Form has its own). One per page.
 templ FormError() {
-	@errorSlot(web.FormErrorID, "")
+	@errorSlot(web.FormErrorID(""), "")
 }
 
 // errorSlot stays in the DOM as the target web.Renderer fills; text
