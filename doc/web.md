@@ -44,6 +44,7 @@ Handlers write every response through the `Renderer`; it logs what fails to writ
 | `rn.Patch(w, r, cs...)` | Datastar element patches; each component replaces the element with its id        |
 | `rn.Redirect(w, r, url)`| a script patch for Datastar, a 303 otherwise                                      |
 | `rn.Error(w, r, err)`   | any error, as the request wants it (below)                                        |
+| `rn.FormError(w, r, err, page)` | a failed form post: like `Error`, but plain posts get their form again ([Forms](#forms)) |
 
 | Option      | Default        | Meaning                                                              |
 | ----------- | -------------- | -------------------------------------------------------------------- |
@@ -71,6 +72,23 @@ if err != nil {
 Templates mark where errors go with the slot components of [ui](ui.md#error-slots). `pkg/web` owns only the contract both sides use: `ErrorSlotClass`, `FormErrorID` and `FieldErrorID(field)`. Slots are filled by their contents (`<span>` with the escaped text) through an `[id="..."]` selector, so ids with dots work and the slot markup lives only in `pkg/ui`.
 
 `FieldMessage(f)` is the English text for every `validate.Code*` and `secure.Code*` code; a new code gets a case there (a test checks each has one).
+
+### Forms
+
+Form handlers answer errors with `FormError` instead, so a post without JS comes back to its form rather than to the error page:
+
+```go
+rn.FormError(w, r, err, func(f web.FormState) templ.Component {
+	return views.RegisterPage(layoutData(r), f)
+})
+```
+
+| Request                       | Response                                                         |
+| ----------------------------- | ---------------------------------------------------------------- |
+| Datastar, or a 5xx error      | same as `Error`                                                  |
+| anything else, 4xx            | real status + `page(state)`: the posted values (`r.PostForm`), the message and the first text per field |
+
+`FormState{Values, Message, Errors}` has `Posted()`, `Value(name)` and `Error(name)`; the zero value is a fresh form. [ui](ui.md#forms) controls take it as `Field.State`.
 
 ### Mapping
 

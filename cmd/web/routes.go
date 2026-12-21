@@ -12,6 +12,7 @@ import (
 	"hypermedia/pkg/auth/authweb"
 	"hypermedia/pkg/sqlite"
 	"hypermedia/pkg/ui"
+	"hypermedia/pkg/ui/gallery"
 	"hypermedia/pkg/web"
 	"hypermedia/views"
 )
@@ -21,6 +22,7 @@ type routesDeps struct {
 	DB   *sqlite.DB
 	Auth *auth.Service
 	Log  *slog.Logger
+	Dev  bool // mounts development-only routes, like the ui gallery
 }
 
 // routes returns the app's HTTP handlers.
@@ -53,6 +55,10 @@ func routes(d routesDeps) http.Handler {
 		authHandlers{auth: d.Auth, rn: rn, sessions: sessions}.mount(router)
 
 		router.Get("/", page(rn, views.Index))
+
+		if d.Dev {
+			router.Mount(galleryPrefix, gallery.New(gallery.Options{Prefix: galleryPrefix, Renderer: rn, Page: shell}))
+		}
 
 		router.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
 			var version string

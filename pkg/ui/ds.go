@@ -19,7 +19,13 @@ func Get(url string) string {
 // Sig is the path of a component's signal: Sig("country", "open") is
 // "$country.open". id must be a valid JS identifier (camelCase, no dashes).
 func Sig(id, name string) string {
-	return "$" + id + "." + name
+	return "$" + signalPath(id, name)
+}
+
+// signalPath is a signal's path without the $, as data-indicator and
+// data-bind take it: "country.open".
+func signalPath(id, name string) string {
+	return id + "." + name
 }
 
 // jsString quotes s as a single-quoted JS string literal.

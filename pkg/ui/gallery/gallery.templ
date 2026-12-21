@@ -1,0 +1,95 @@
+package gallery
+
+import (
+	"hypermedia/pkg/ui"
+	"hypermedia/pkg/web"
+)
+
+// withErrors is a posted state that shows every field's error look.
+var withErrors = web.FormState{
+	Values: map[string][]string{"bad_email": {"not-an-email"}},
+	Errors: map[string]string{
+		"bad_email": "Enter a valid email address.",
+		"bad_role":  "Pick one of the options.",
+		"bad_agree": "This field is required.",
+	},
+}
+
+templ galleryPage(formAction string, demo web.FormState) {
+	<div class="stack gallery">
+		<h1>UI gallery</h1>
+		@section("buttons", "Buttons") {
+			<div class="cluster">
+				@ui.Button(ui.ButtonProps{}) {
+					Primary
+				}
+				@ui.Button(ui.ButtonProps{Variant: ui.Secondary}) {
+					Secondary
+				}
+				@ui.Button(ui.ButtonProps{Variant: ui.Danger}) {
+					Danger
+				}
+				@ui.Button(ui.ButtonProps{Variant: ui.Ghost}) {
+					Ghost
+				}
+				@ui.Button(ui.ButtonProps{Variant: ui.Link}) {
+					Link
+				}
+			</div>
+			<div class="cluster">
+				@ui.Button(ui.ButtonProps{Disabled: true}) {
+					Disabled
+				}
+				@ui.Button(ui.ButtonProps{Variant: ui.Secondary, Href: "#buttons"}) {
+					A link as a button
+				}
+			</div>
+		}
+		@section("fields", "Fields") {
+			@ui.Input(ui.InputProps{Field: ui.Field{Name: "text", Label: "Text", Hint: "A hint under the input."}, Placeholder: "Placeholder"})
+			@ui.Input(ui.InputProps{Field: ui.Field{Name: "sample_email", Label: "Email", Required: true}, Type: "email", Autocomplete: "email"})
+			@ui.Input(ui.InputProps{Field: ui.Field{Name: "password", Label: "Password"}, Type: "password"})
+			@ui.Input(ui.InputProps{Field: ui.Field{Name: "number", Label: "Number", Value: "42"}, Type: "number"})
+			@ui.Input(ui.InputProps{Field: ui.Field{Name: "date", Label: "Date"}, Type: "date"})
+			@ui.Input(ui.InputProps{Field: ui.Field{Name: "disabled", Label: "Disabled", Value: "Can't touch this", Disabled: true}})
+			@ui.Textarea(ui.TextareaProps{Field: ui.Field{Name: "textarea", Label: "Textarea"}, Rows: 3})
+			@ui.Select(ui.SelectProps{Field: ui.Field{Name: "select", Label: "Select"}, Options: roles, Placeholder: "Pick a role"})
+			@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "checkbox", Label: "Checkbox", Hint: "Hints sit under the label."}})
+			@ui.RadioGroup(ui.RadioGroupProps{Field: ui.Field{Name: "radio", Label: "Radio group", Value: "pro"}, Options: plans})
+		}
+		@section("errors", "Fields with errors") {
+			<p class="hint">As rendered again after a failed post without JS.</p>
+			@ui.Input(ui.InputProps{Field: ui.Field{Name: "bad_email", Label: "Email", State: withErrors}, Type: "email"})
+			@ui.Select(ui.SelectProps{Field: ui.Field{Name: "bad_role", Label: "Role", State: withErrors}, Options: roles, Placeholder: "Pick a role"})
+			@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "bad_agree", Label: "I agree", State: withErrors}})
+		}
+		@section("form", "Form") {
+			<p class="hint">
+				Posts with a delay, then validates on the server. With JS, errors patch in and the button spins;
+				without JS, the page comes back with your values and the errors.
+			</p>
+			@ui.Form(ui.FormProps{ID: formID, Action: formAction, State: demo}) {
+				@ui.Input(ui.InputProps{Field: ui.Field{Name: "name", Label: "Name", State: demo}, Autocomplete: "name"})
+				@ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", State: demo}, Type: "email", Autocomplete: "email"})
+				@ui.Select(ui.SelectProps{Field: ui.Field{Name: "role", Label: "Role", State: demo}, Options: roles, Placeholder: "Pick a role"})
+				@ui.RadioGroup(ui.RadioGroupProps{Field: ui.Field{Name: "plan", Label: "Plan", State: demo}, Options: plans})
+				@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "agree", Label: "I agree to the terms", State: demo}})
+				<div class="cluster">
+					@ui.Button(ui.ButtonProps{Type: "submit"}) {
+						Submit
+					}
+					@ui.Button(ui.ButtonProps{Type: "reset", Variant: ui.Ghost}) {
+						Reset
+					}
+				</div>
+			}
+		}
+	</div>
+}
+
+templ section(id, title string) {
+	<section class="card" id={ id }>
+		<h2>{ title }</h2>
+		{ children... }
+	</section>
+}

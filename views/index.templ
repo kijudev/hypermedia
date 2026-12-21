@@ -12,7 +12,11 @@ templ Index(l LayoutData) {
 				<h1>hypermedia</h1>
 				<p>Go, templ, Datastar and SQLite. <a href="/register">Create an account</a> to try the login flow.</p>
 			}
-			<button data-on:click={ ui.Get("/hello") }>Ping server</button>
+			<div>
+				@ui.Button(ui.ButtonProps{Attrs: templ.Attributes{"data-on:click": ui.Get("/hello")}}) {
+					Ping server
+				}
+			</div>
 			<p id="hello"></p>
 			@ui.FormError()
 		</section>

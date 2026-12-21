@@ -4,8 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/a-h/templ"
 
 	"hypermedia/pkg/ui"
 	"hypermedia/pkg/web"
@@ -53,6 +56,58 @@ func TestStaticServesKitFiles(t *testing.T) {
 
 		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
 			t.Errorf("%s: status %d, %d bytes", name, rec.Code, rec.Body.Len())
+		}
+	}
+}
+
+func render(t *testing.T, c templ.Component) string {
+	t.Helper()
+
+	var b strings.Builder
+	if err := c.Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+
+	return b.String()
+}
+
+func TestFieldsShowPostedStateButNeverPasswords(t *testing.T) {
+	state := web.FormState{
+		Values: url.Values{"email": {"a@b"}, "password": {"secret"}},
+		Errors: map[string]string{"email": "Enter a valid email address."},
+	}
+
+	email := render(t, ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", Value: "old@db", State: state}}))
+	for _, want := range []string{`value="a@b"`, `aria-invalid="true"`, "Enter a valid email address."} {
+		if !strings.Contains(email, want) {
+			t.Errorf("input lacks %s:\n%s", want, email)
+		}
+	}
+
+	if fresh := render(t, ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Value: "old@db"}})); !strings.Contains(fresh, `value="old@db"`) {
+		t.Errorf("fresh input lacks its initial value:\n%s", fresh)
+	}
+
+	if pw := render(t, ui.Input(ui.InputProps{Field: ui.Field{Name: "password", State: state}, Type: "password"})); strings.Contains(pw, "secret") {
+		t.Errorf("password input shows the posted password:\n%s", pw)
+	}
+
+	// A checkbox left unticked in a post stays unticked, whatever its default.
+	if box := render(t, ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "agree", State: state}, Checked: true})); strings.Contains(box, "checked") {
+		t.Errorf("checkbox ticked although not posted:\n%s", box)
+	}
+}
+
+func TestFormGuardsAgainstDoubleSubmit(t *testing.T) {
+	form := render(t, ui.Form(ui.FormProps{ID: "login", Action: "/login"}))
+	for _, want := range []string{
+		`method="post"`, `action="/login"`,
+		`data-indicator="login._busy"`,
+		`data-on:submit="$login._busy || @post(`,
+		`id="` + web.FormErrorID + `"`,
+	} {
+		if !strings.Contains(form, want) {
+			t.Errorf("form lacks %s:\n%s", want, form)
 		}
 	}
 }

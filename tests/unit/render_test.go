@@ -2,6 +2,7 @@ package unit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -149,5 +150,47 @@ func TestServerStartsAndShutsDown(t *testing.T) {
 
 	if err := srv.Shutdown(ctx); err != nil {
 		t.Errorf("shutdown: %v", err)
+	}
+}
+
+func TestRendererFormErrorRendersTheFormAgainWithoutJS(t *testing.T) {
+	rn := newRenderer()
+	invalid := apperr.Invalid("Fix it.", apperr.Field("email", validate.CodeEmail))
+
+	page := func(f web.FormState) templ.Component {
+		return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
+			_, err := fmt.Fprintf(w, "posted=%t email=%s msg=%s err=%s", f.Posted(), f.Value("email"), f.Message, f.Error("email"))
+
+			return err
+		})
+	}
+
+	post := func(r *http.Request, err error) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		rn.FormError(rec, r, err, page)
+
+		return rec
+	}
+
+	// Plain post: the page again, with the values and messages, real status.
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("email=bad"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Accept", "text/html")
+	_ = r.ParseForm()
+
+	rec := post(r, invalid)
+	want := "posted=true email=bad msg=Fix it. err=" + web.FieldMessage(apperr.Field("email", validate.CodeEmail))
+	if rec.Code != http.StatusUnprocessableEntity || rec.Body.String() != want {
+		t.Errorf("plain post: %d %q, want 422 %q", rec.Code, rec.Body.String(), want)
+	}
+
+	// Datastar: the usual slot patches.
+	if rec := post(datastarRequest(http.MethodPost, "/"), invalid); !strings.Contains(rec.Body.String(), "datastar-patch-elements") {
+		t.Errorf("datastar post got no patches:\n%s", rec.Body.String())
+	}
+
+	// Server errors still get the error page.
+	if rec := post(r, errors.New("boom")); rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "posted=") {
+		t.Errorf("server error: %d %q, want 500 and the error page", rec.Code, rec.Body.String())
 	}
 }

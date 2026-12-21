@@ -1,0 +1,182 @@
+package ui
+
+import "hypermedia/pkg/web"
+
+// InputProps configure an Input.
+type InputProps struct {
+	Field
+	Type         string // "text" by default; email, password, number, date, ...
+	Autocomplete string
+	Placeholder  string
+	Attrs        templ.Attributes
+}
+
+// Input is a labelled <input> with its hint and error slot. A password
+// input never shows a posted value.
+templ Input(p InputProps) {
+	@field(p.Field) {
+		<input
+			id={ p.Name }
+			name={ p.Name }
+			type={ or(p.Type, defaultInputType) }
+			if p.Type != "password" {
+				value={ p.value() }
+			}
+			if p.Autocomplete != "" {
+				autocomplete={ p.Autocomplete }
+			}
+			if p.Placeholder != "" {
+				placeholder={ p.Placeholder }
+			}
+			required?={ p.Required }
+			disabled?={ p.Disabled }
+			aria-describedby={ p.describedBy() }
+			if p.errText() != "" {
+				aria-invalid="true"
+			}
+			{ p.Attrs... }
+		/>
+	}
+}
+
+// TextareaProps configure a Textarea.
+type TextareaProps struct {
+	Field
+	Rows        int // browser default when 0
+	Placeholder string
+	Attrs       templ.Attributes
+}
+
+// Textarea is a labelled <textarea> with its hint and error slot.
+templ Textarea(p TextareaProps) {
+	@field(p.Field) {
+		<textarea
+			id={ p.Name }
+			name={ p.Name }
+			if p.Rows > 0 {
+				rows={ p.Rows }
+			}
+			if p.Placeholder != "" {
+				placeholder={ p.Placeholder }
+			}
+			required?={ p.Required }
+			disabled?={ p.Disabled }
+			aria-describedby={ p.describedBy() }
+			if p.errText() != "" {
+				aria-invalid="true"
+			}
+			{ p.Attrs... }
+		>{ p.value() }</textarea>
+	}
+}
+
+// SelectProps configure a Select.
+type SelectProps struct {
+	Field
+	Options     []Option
+	Placeholder string // an empty first choice, e.g. "Pick one"
+	Attrs       templ.Attributes
+}
+
+// Select is a labelled <select> with its hint and error slot.
+templ Select(p SelectProps) {
+	@field(p.Field) {
+		<select
+			id={ p.Name }
+			name={ p.Name }
+			required?={ p.Required }
+			disabled?={ p.Disabled }
+			aria-describedby={ p.describedBy() }
+			if p.errText() != "" {
+				aria-invalid="true"
+			}
+			{ p.Attrs... }
+		>
+			if p.Placeholder != "" {
+				<option value="">{ p.Placeholder }</option>
+			}
+			for _, o := range p.Options {
+				<option value={ o.Value } selected?={ o.Value == p.value() }>{ o.Label }</option>
+			}
+		</select>
+	}
+}
+
+// CheckboxProps configure a Checkbox.
+type CheckboxProps struct {
+	Field
+	Checked bool // initially checked; after a failed post, what was posted
+	Attrs   templ.Attributes
+}
+
+// Checkbox is a single labelled checkbox posting "true" when checked.
+templ Checkbox(p CheckboxProps) {
+	<div class="field check">
+		<input
+			id={ p.Name }
+			name={ p.Name }
+			type="checkbox"
+			value={ checkboxValue }
+			checked?={ p.checked() }
+			required?={ p.Required }
+			disabled?={ p.Disabled }
+			aria-describedby={ p.describedBy() }
+			if p.errText() != "" {
+				aria-invalid="true"
+			}
+			{ p.Attrs... }
+		/>
+		<label for={ p.Name }>{ p.Label }</label>
+		@hint(p.Field)
+		@errorSlot(web.FieldErrorID(p.Name), p.errText())
+	</div>
+}
+
+// RadioGroupProps configure a RadioGroup.
+type RadioGroupProps struct {
+	Field
+	Options []Option
+	Attrs   templ.Attributes
+}
+
+// RadioGroup is a <fieldset> of radios, Label as its legend.
+templ RadioGroup(p RadioGroupProps) {
+	<fieldset
+		class="field radios"
+		aria-describedby={ p.describedBy() }
+		disabled?={ p.Disabled }
+		{ p.Attrs... }
+	>
+		<legend>{ p.Label }</legend>
+		for _, o := range p.Options {
+			<label class="check">
+				<input
+					type="radio"
+					name={ p.Name }
+					value={ o.Value }
+					checked?={ o.Value == p.value() }
+					required?={ p.Required }
+				/>
+				{ o.Label }
+			</label>
+		}
+		@hint(p.Field)
+		@errorSlot(web.FieldErrorID(p.Name), p.errText())
+	</fieldset>
+}
+
+// field wraps a control in its label, hint and error slot.
+templ field(f Field) {
+	<div class="field">
+		<label for={ f.Name }>{ f.Label }</label>
+		{ children... }
+		@hint(f)
+		@errorSlot(web.FieldErrorID(f.Name), f.errText())
+	</div>
+}
+
+templ hint(f Field) {
+	if f.Hint != "" {
+		<p id={ f.hintID() } class="hint">{ f.Hint }</p>
+	}
+}

@@ -30,7 +30,9 @@ templ layout(l LayoutData, title string) {
 					if l.User != nil {
 						<span>{ l.User.Email }</span>
 						<form method="post" action="/logout" data-on:submit={ ui.PostForm("/logout") }>
-							<button type="submit" class="link">Log out</button>
+							@ui.Button(ui.ButtonProps{Type: "submit", Variant: ui.Link}) {
+								Log out
+							}
 						</form>
 					} else {
 						<a href="/login">Log in</a>
@@ -43,4 +45,11 @@ templ layout(l LayoutData, title string) {
 			</main>
 		</body>
 	</html>
+}
+
+// Shell is the page shell around a body built elsewhere, e.g. the ui gallery.
+templ Shell(l LayoutData, title string, body templ.Component) {
+	@layout(l, title) {
+		@body
+	}
 }

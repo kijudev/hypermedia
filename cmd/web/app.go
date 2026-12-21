@@ -20,6 +20,7 @@ type App struct {
 	Jobs *jobs.Queue
 	Auth *auth.Service
 	log  *slog.Logger
+	dev  bool
 }
 
 func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) {
@@ -28,7 +29,7 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 		return nil, err
 	}
 
-	a := &App{DB: db, log: logger}
+	a := &App{DB: db, log: logger, dev: cfg.Mode == AppModeDev}
 
 	if err := a.migrate(ctx); err != nil {
 		_ = db.Close()
@@ -70,6 +71,7 @@ func (a *App) Handler() http.Handler {
 		DB:   a.DB,
 		Auth: a.Auth,
 		Log:  logging.Module(a.log, "web"),
+		Dev:  a.dev,
 	})
 }
 

@@ -6,7 +6,12 @@
 pkg/ui/
   ui.go          Asset, Static: the embedded files
   ds.go          Datastar expression helpers
+  field.go       Field, Option: what form controls share
+  field.templ    Input, Textarea, Select, Checkbox, RadioGroup
+  button.templ   Button
+  form.templ     Form
   slots.templ    FieldError, FormError
+  gallery/       the showcase, mounted at /dev/ui in dev mode
   static/
     ui.css       reset, tokens, base element styles, components
     datastar.js  vendored, pinned (just datastar)
@@ -53,9 +58,57 @@ For the expressions every component repeats; one-offs can stay raw strings.
 
 Forms keep `method` and `action`, so they still work without JS.
 
+## Forms
+
+```templ
+@ui.Form(ui.FormProps{ID: "register", Action: "/register", State: f}) {
+	@ui.Input(ui.InputProps{
+		Field: ui.Field{Name: "email", Label: "Email", Required: true, State: f},
+		Type:  "email", Autocomplete: "email",
+	})
+	@ui.Button(ui.ButtonProps{Type: "submit"}) { Create account }
+}
+```
+
+**Form** posts form-encoded both ways: `method`/`action` without JS, `@post` through Datastar with it. It holds the form error slot (one per page). While its request is in flight `$<id>._busy` is true (the `_` keeps it out of requests): the form is `aria-busy`, its submit buttons spin, and further submits are ignored. `ID` is required and must be a JS identifier.
+
+**Controls** each render label, control, hint and error slot, wired with `aria-describedby`. They embed `ui.Field`:
+
+| Field      | Meaning                                                                     |
+| ---------- | --------------------------------------------------------------------------- |
+| `Name`     | input name and id; dot paths are fine                                       |
+| `Label`, `Hint` | label text; help text under the control                                |
+| `Value`    | initial value (e.g. from the database)                                      |
+| `Required`, `Disabled` | the HTML attributes                                             |
+| `State`    | `web.FormState` after a failed post without JS: its posted value wins over `Value`, its message fills the slot and sets `aria-invalid` |
+
+| Component    | Own props                                                    |
+| ------------ | ------------------------------------------------------------ |
+| `Input`      | `Type` (`text` by default), `Autocomplete`, `Placeholder`; a password never shows a posted value |
+| `Textarea`   | `Rows`, `Placeholder`                                        |
+| `Select`     | `Options []ui.Option`, `Placeholder` (an empty first choice) |
+| `Checkbox`   | `Checked` (initial); posts `"true"` when ticked             |
+| `RadioGroup` | `Options`; a `<fieldset>` with `Label` as legend            |
+
+Every props struct has `Attrs templ.Attributes` for extra attributes (`data-*`, ...).
+
+The handler side: on error, `formError(rn, w, r, err, views.RegisterPage)` in `cmd/web` (wrapping [web.Renderer.FormError](web.md#forms)) patches the slots for Datastar and renders the page again with the posted values for plain posts.
+
+## Buttons
+
+`Button(ButtonProps{Variant, Type, Href, Disabled, Attrs})`: a `<button>` (`type="button"` unless set), or an `<a>` styled as one when `Href` is set. Variants: `Primary` (default), `Secondary`, `Danger`, `Ghost`, `Link`.
+
+## Layout primitives
+
+CSS classes, no components: `.stack` (vertical, `--content` wide), `.cluster` (wrapping row), `.card`.
+
+## Gallery
+
+`pkg/ui/gallery` shows every component in its states, plus a demo form that posts with a delay and validates on the server, to try busy states and errors with and without JS. `cmd/web` mounts it at `/dev/ui` when `APP_MODE=dev`; it renders inside the app's shell (`gallery.Options.Page`), so it shows the app's token overrides. A new component gets a section there.
+
 ## Error slots
 
-Where [web.Renderer](web.md#errors) puts error messages. Slots render empty and stay in the DOM; an error response fills them by their contents and clears them on the next one.
+Where [web.Renderer](web.md#errors) puts error messages. The controls and `Form` include theirs; use these directly for custom markup. Slots stay in the DOM; an error response fills them by their contents and clears them on the next one. A field whose slot has a message gets the error border by CSS (`:has`), since Datastar patches don't touch the input.
 
 ```templ
 <input name="email" aria-describedby={ web.FieldErrorID("email") }/>

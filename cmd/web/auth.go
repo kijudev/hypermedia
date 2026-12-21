@@ -19,9 +19,9 @@ type authHandlers struct {
 }
 
 func (h authHandlers) mount(router chi.Router) {
-	router.With(h.sessions.RequireGuest).Get("/login", page(h.rn, views.LoginPage))
+	router.With(h.sessions.RequireGuest).Get("/login", formPage(h.rn, views.LoginPage))
 	router.Post("/login", h.login)
-	router.With(h.sessions.RequireGuest).Get("/register", page(h.rn, views.RegisterPage))
+	router.With(h.sessions.RequireGuest).Get("/register", formPage(h.rn, views.RegisterPage))
 	router.Post("/register", h.register)
 	router.Post("/logout", h.logout)
 }
@@ -29,7 +29,7 @@ func (h authHandlers) mount(router chi.Router) {
 func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
 	in, err := h.auth.Login(r.Context(), r.FormValue("email"), r.FormValue("password"), authweb.MetaFrom(r))
 	if err != nil {
-		h.rn.Error(w, r, err)
+		formError(h.rn, w, r, err, views.LoginPage)
 
 		return
 	}
@@ -41,7 +41,7 @@ func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
 	in, err := h.auth.Register(r.Context(), r.FormValue("email"), r.FormValue("password"), authweb.MetaFrom(r))
 	if err != nil {
-		h.rn.Error(w, r, err)
+		formError(h.rn, w, r, err, views.RegisterPage)
 
 		return
 	}

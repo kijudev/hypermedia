@@ -2,3 +2,21 @@ package ui
 
 // StaticPrefix is where Static is mounted; Asset URLs start with it.
 const StaticPrefix = "/static/ui/"
+
+const (
+	// field name + hintSuffix is the id of a field's hint: "<name>-hint".
+	hintSuffix = "-hint"
+
+	// busySignal is the form's signal for a request in flight; the leading
+	// underscore keeps Datastar from sending it to the server.
+	busySignal = "_busy"
+
+	// checkboxValue is what a checked Checkbox posts, so handlers can
+	// strconv.ParseBool it.
+	checkboxValue = "true"
+
+	// defaultInputType and defaultButtonType are used when props leave the
+	// type empty.
+	defaultInputType  = "text"
+	defaultButtonType = "button"
+)

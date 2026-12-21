@@ -14,3 +14,6 @@ const (
 
 // sessionSweepInterval is how often expired sessions are deleted.
 const sessionSweepInterval = time.Hour
+
+// galleryPrefix is where the ui gallery is mounted in dev mode.
+const galleryPrefix = "/dev/ui"

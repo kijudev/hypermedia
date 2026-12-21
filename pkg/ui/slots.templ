@@ -6,16 +6,21 @@ import "hypermedia/pkg/web"
 // name is field, and point the input's aria-describedby at
 // web.FieldErrorID(field). Error responses fill it; the next one clears it.
 templ FieldError(field string) {
-	@errorSlot(web.FieldErrorID(field))
+	@errorSlot(web.FieldErrorID(field), "")
 }
 
 // FormError is the slot for a form's overall message (or any error of a
 // Datastar action on the page). One per page.
 templ FormError() {
-	@errorSlot(web.FormErrorID)
+	@errorSlot(web.FormErrorID, "")
 }
 
-// errorSlot stays in the DOM, empty, as the target web.Renderer fills.
-templ errorSlot(id string) {
-	<p id={ id } class={ web.ErrorSlotClass } aria-live="polite"></p>
+// errorSlot stays in the DOM as the target web.Renderer fills; text
+// pre-fills it when a form renders again after a failed post without JS.
+templ errorSlot(id, text string) {
+	<p id={ id } class={ web.ErrorSlotClass } aria-live="polite">
+		if text != "" {
+			<span>{ text }</span>
+		}
+	</p>
 }
