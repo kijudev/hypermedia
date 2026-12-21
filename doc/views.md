@@ -23,7 +23,8 @@ Views never read the request context: handlers pass everything in. Every page ta
 
 ```go
 type LayoutData struct {
-	User *auth.User // nil for guests
+	User   *auth.User  // nil for guests
+	Toasts []web.Toast // flashes from a redirect (web.Flashes)
 }
 ```
 

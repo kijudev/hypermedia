@@ -44,6 +44,10 @@ func start() error {
 
 	logger.InfoContext(ctx, "starting", "mode", cfg.Mode)
 
+	if cfg.SecretGenerated {
+		logger.WarnContext(ctx, "SECRET_KEY not set: using a random one; flash messages won't survive a restart")
+	}
+
 	server := web.NewServer(web.ServerOptions{
 		Addr:    cfg.Server.Addr,
 		Handler: a.Handler(),

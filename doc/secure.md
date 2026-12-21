@@ -1,6 +1,6 @@
 # secure
 
-`pkg/secure` makes secure random strings: secret tokens with the hashes stored in their place, and prefixed public IDs. It also hashes passwords (Argon2id) and checks them against the password policy.
+`pkg/secure` makes secure random strings: secret tokens with the hashes stored in their place, and prefixed public IDs. It also hashes passwords (Argon2id), checks them against the password policy, and signs values that travel through the client.
 
 ## Tokens
 
@@ -23,6 +23,18 @@ s, err := repo.SessionByTokenHash(ctx, secure.HashToken(cookie.Value))
 A plain SHA-256 is enough because tokens are long and random. Passwords are short and guessable and need Argon2id instead (below).
 
 Looking a row up by hash doesn't need `CompareHashes`; use it when comparing a hash you already hold.
+
+## Signing
+
+For values the client carries and must give back unchanged (the flash cookie, later signed links). A `Signer` derives its own key from the app's secret for one purpose, so a value signed for one use doesn't verify for another.
+
+```go
+s, err := secure.NewSigner(secret, "flash") // ErrSecretTooShort under SecretMinLen (32) bytes
+v := s.Sign(data)                           // base64url(data) + "." + base64url(HMAC-SHA256)
+data, ok := s.Verify(v)                     // ok is false for anything changed
+```
+
+Signed, not encrypted: anyone can read the data. Don't put secrets in it.
 
 ## IDs
 

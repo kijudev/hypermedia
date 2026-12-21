@@ -19,6 +19,9 @@ const (
 	confirmOKPath  = "/confirm/ok"
 	confirmBadPath = "/confirm/fail"
 	countriesPath  = "/countries"
+	toastPath      = "/toast"
+	flashPath      = "/flash"
+	failPath       = "/fail"
 
 	// Ids of the demo dialogs.
 	dialogID     = "galleryDialog"

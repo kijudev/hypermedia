@@ -15,12 +15,13 @@ import (
 )
 
 type App struct {
-	DB   *sqlite.DB
-	Bus  *events.Bus
-	Jobs *jobs.Queue
-	Auth *auth.Service
-	log  *slog.Logger
-	dev  bool
+	DB     *sqlite.DB
+	Bus    *events.Bus
+	Jobs   *jobs.Queue
+	Auth   *auth.Service
+	log    *slog.Logger
+	dev    bool
+	secret []byte
 }
 
 func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) {
@@ -29,7 +30,7 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 		return nil, err
 	}
 
-	a := &App{DB: db, log: logger, dev: cfg.Mode == AppModeDev}
+	a := &App{DB: db, log: logger, dev: cfg.Mode == AppModeDev, secret: cfg.Secret}
 
 	if err := a.migrate(ctx); err != nil {
 		_ = db.Close()
@@ -68,10 +69,11 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 // Handler returns the app's HTTP routes.
 func (a *App) Handler() http.Handler {
 	return routes(routesDeps{
-		DB:   a.DB,
-		Auth: a.Auth,
-		Log:  logging.Module(a.log, "web"),
-		Dev:  a.dev,
+		DB:     a.DB,
+		Auth:   a.Auth,
+		Log:    logging.Module(a.log, "web"),
+		Dev:    a.dev,
+		Secret: a.secret,
 	})
 }
 

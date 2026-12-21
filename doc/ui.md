@@ -13,6 +13,7 @@ pkg/ui/
   dialog.templ   Dialog, DialogBody, Confirm
   popover.templ  Popover, Menu
   combobox.*     Combobox, ComboboxOptions, ComboboxQuery
+  toast.templ    Toasts, Toast
   invoke.go      Opens, Closes, Toggles: button attributes for them
   slots.templ    FieldError, FormError
   gallery/       the showcase, mounted at /dev/ui in dev mode
@@ -169,6 +170,12 @@ func (h x) countries(w http.ResponseWriter, r *http.Request) {
 - Keys: ArrowDown/ArrowUp move the highlight (`aria-activedescendant`), Enter picks, Escape closes; a click picks too.
 - Signals: `$<id>.q` (sent), `$<id>._value`, `._open`, `._active` (browser only). Parts: `<id>-input`, `<id>-list`, `<id>-opt-<i>`.
 
+## Toasts
+
+`ui.Toasts(l.Toasts)` is the container, once per page in the layout, holding the flashes a redirect left. `ui.Toast(t)` is one toast; it is `web.RendererOptions.Toast`, so handlers never render it themselves (see [web.md](web.md#toasts-and-flash)).
+
+Success and info fade out after 5s (a CSS animation; Datastar removes the toast when it ends) and hovering pauses them; warnings and errors stay. Every toast has a close button (needs JS). Errors and warnings are `role="alert"`, the rest `role="status"`. Kind colors: `--toast-color`.
+
 ## Layout primitives
 
 CSS classes, no components: `.stack` (vertical, `--content` wide), `.cluster` (wrapping row), `.card`.
@@ -179,12 +186,11 @@ CSS classes, no components: `.stack` (vertical, `--content` wide), `.cluster` (w
 
 ## Error slots
 
-Where [web.Renderer](web.md#errors) puts error messages. The controls and `Form` include theirs; use these directly for custom markup. Slots stay in the DOM; an error response fills them by their contents and clears them on the next one. A field whose slot has a message gets the error border by CSS (`:has`), since Datastar patches don't touch the input.
+Where [web.Renderer](web.md#errors) puts form error messages (errors outside a form become toasts). The controls and `Form` include theirs; use `FieldError` directly for custom markup. Slots stay in the DOM; an error response fills them by their contents and clears them on the next one. A field whose slot has a message gets the error border by CSS (`:has`), since Datastar patches don't touch the input.
 
 ```templ
 <input name="email" aria-describedby={ web.FieldErrorID("email") }/>
 @ui.FieldError("email")   // <p id="error-email" class="error-slot" aria-live="polite"></p>
-@ui.FormError()           // <p id="form-error" ...>, one per page
 ```
 
 ## Conventions for components

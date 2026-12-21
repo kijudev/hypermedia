@@ -18,6 +18,7 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 | ------------------ | ----------------------------- | ------------------------------------------------------------------------ |
 | `APP_MODE`         | `dev`                         | `dev`, `prod`                                                            |
 | `SHUTDOWN_TIMEOUT` | `10s`                         | time running work gets to finish on shutdown                             |
+| `SECRET_KEY`       | random per start (dev only)   | at least 32 bytes, signs cookies (flash); **required in prod**. Make one: `openssl rand -base64 48` |
 | `SERVER_ADDR`      | `:8080`                       | listen address                                                           |
 | `DB_PATH`          | `app.db`                      | SQLite file path                                                         |
 | `LOG_LEVEL`        | `info`                        | `trace` to `error`, plus `module=level` pairs ([logging.md](logging.md)) |

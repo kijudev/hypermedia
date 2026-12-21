@@ -33,14 +33,9 @@ func TestErrorSlotsMatchTheRenderer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := ui.FormError().Render(context.Background(), &b); err != nil {
-		t.Fatal(err)
-	}
-
 	html := b.String()
 	for _, want := range []string{
 		`id="` + web.FieldErrorID("items.0.name") + `"`,
-		`id="` + web.FormErrorID("") + `"`,
 		`class="` + web.ErrorSlotClass + `"`,
 	} {
 		if !strings.Contains(html, want) {

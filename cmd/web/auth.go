@@ -35,7 +35,7 @@ func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	authweb.SetCookie(w, in)
-	h.rn.Redirect(w, r, "/")
+	h.rn.Redirect(w, r, "/", web.Toast{Kind: web.Success, Text: "Welcome back."})
 }
 
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +47,7 @@ func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	authweb.SetCookie(w, in)
-	h.rn.Redirect(w, r, "/")
+	h.rn.Redirect(w, r, "/", web.Toast{Kind: web.Success, Text: "Your account is ready."})
 }
 
 func (h authHandlers) logout(w http.ResponseWriter, r *http.Request) {
@@ -58,5 +58,5 @@ func (h authHandlers) logout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	authweb.ClearCookie(w)
-	h.rn.Redirect(w, r, "/")
+	h.rn.Redirect(w, r, "/", web.Toast{Kind: web.Info, Text: "You are logged out."})
 }

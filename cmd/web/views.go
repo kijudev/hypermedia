@@ -10,9 +10,10 @@ import (
 	"hypermedia/views"
 )
 
-// layoutData is what the page shell shows for r: the current user, if any.
+// layoutData is what the page shell shows for r: the current user, if any,
+// and the toasts a redirect left.
 func layoutData(r *http.Request) views.LayoutData {
-	var l views.LayoutData
+	l := views.LayoutData{Toasts: web.Flashes(r.Context())}
 	if u, ok := authweb.CurrentUser(r.Context()); ok {
 		l.User = &u
 	}

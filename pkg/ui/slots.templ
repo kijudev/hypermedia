@@ -9,12 +9,6 @@ templ FieldError(field string) {
 	@errorSlot(web.FieldErrorID(field), "")
 }
 
-// FormError is the page-level message slot, for errors of Datastar actions
-// outside a Form (a Form has its own). One per page.
-templ FormError() {
-	@errorSlot(web.FormErrorID(""), "")
-}
-
 // errorSlot stays in the DOM as the target web.Renderer fills; text
 // pre-fills it when a form renders again after a failed post without JS.
 templ errorSlot(id, text string) {

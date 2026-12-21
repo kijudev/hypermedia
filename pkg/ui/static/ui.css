@@ -413,6 +413,80 @@
 		}
 	}
 
+	/* Toasts: stacked in the bottom corner. Success and info fade out on
+	   their own (Datastar removes them when the animation ends); hovering
+	   pauses that. */
+	.toasts {
+		position: fixed;
+		inset-block-end: var(--space);
+		inset-inline-end: var(--space);
+		z-index: 100;
+		display: grid;
+		gap: calc(var(--space) * 0.5);
+		width: min(100% - 2 * var(--space), 22rem);
+	}
+
+	.toast {
+		display: flex;
+		align-items: start;
+		gap: calc(var(--space) * 0.5);
+		padding: 0.75rem 0.75rem 0.75rem var(--space);
+		background: var(--surface);
+		color: var(--fg);
+		border: 1px solid var(--border);
+		border-inline-start: 4px solid var(--toast-color, var(--accent));
+		border-radius: var(--radius);
+		box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+		animation: ui-toast-in 0.2s ease-out;
+
+		& p {
+			flex: 1;
+			align-self: center;
+		}
+
+		& .close {
+			padding: 0 0.4rem;
+			font-size: 1.25rem;
+			line-height: 1.2;
+		}
+
+		&.success {
+			--toast-color: light-dark(#1a7f37, #4ac26b);
+		}
+
+		&.warning {
+			--toast-color: light-dark(#9a6700, #d29922);
+		}
+
+		&.error {
+			--toast-color: var(--danger);
+		}
+
+		&:is(.success, .info) {
+			animation:
+				ui-toast-in 0.2s ease-out,
+				ui-toast-hide 0.3s ease-in 5s forwards;
+
+			&:hover {
+				animation-play-state: paused;
+			}
+		}
+	}
+
+	@keyframes ui-toast-in {
+		from {
+			opacity: 0;
+			translate: 0 0.5rem;
+		}
+	}
+
+	@keyframes ui-toast-hide {
+		to {
+			opacity: 0;
+			visibility: hidden;
+		}
+	}
+
 	.field {
 		display: grid;
 		gap: 0.25rem;

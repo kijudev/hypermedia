@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -18,6 +19,7 @@ var (
 	errLogLevel = errors.New("must be like info or info,jobs=debug (levels: trace, debug, info, warn, error)")
 	errUint32   = errors.New("must be a whole number from 1 to 4294967295")
 	errUint8    = errors.New("must be a whole number from 1 to 255")
+	errSecret   = fmt.Errorf("must be at least %d bytes; make one with: openssl rand -base64 48", secure.SecretMinLen)
 )
 
 type AppMode string
@@ -29,6 +31,8 @@ const (
 
 type Config struct {
 	Mode            AppMode
+	Secret          Secret // signs cookies; never log it
+	SecretGenerated bool   // dev without SECRET_KEY: made up at startup
 	ShutdownTimeout time.Duration
 	Server          ServerConfig
 	DB              DBConfig
@@ -36,6 +40,15 @@ type Config struct {
 	Jobs            JobsConfig
 	Auth            AuthConfig
 }
+
+// Secret is the app's secret key. It prints as a placeholder, so a logged
+// Config can't leak it.
+type Secret []byte
+
+func (Secret) String() string { return "[secret]" }
+
+// LogValue keeps slog from printing the bytes.
+func (Secret) LogValue() slog.Value { return slog.StringValue("[secret]") }
 
 type ServerConfig struct {
 	Addr string
@@ -77,6 +90,7 @@ func loadConfig() (Config, error) {
 
 	cfg := Config{
 		Mode:            mode,
+		Secret:          loadSecret(src, mode),
 		ShutdownTimeout: src.Duration("SHUTDOWN_TIMEOUT", run.DefaultShutdownTimeout),
 		Server:          ServerConfig{Addr: src.String("SERVER_ADDR", defaultServerAddr)},
 		DB:              DBConfig{Path: src.String("DB_PATH", defaultDBPath)},
@@ -89,7 +103,31 @@ func loadConfig() (Config, error) {
 		return Config{}, err
 	}
 
+	if cfg.Secret == nil {
+		cfg.Secret = Secret(secure.GenerateToken())
+		cfg.SecretGenerated = true
+	}
+
 	return cfg, nil
+}
+
+// loadSecret reads SECRET_KEY: required in prod. In dev a missing key is
+// made up at startup (Config.SecretGenerated), so flashes and other signed
+// values don't survive a restart.
+func loadSecret(src *env.Source, mode AppMode) Secret {
+	if mode == AppModeProd {
+		return env.MustParse(src, "SECRET_KEY", errSecret, parseSecret)
+	}
+
+	return env.Parse(src, "SECRET_KEY", nil, errSecret, parseSecret)
+}
+
+func parseSecret(s string) (Secret, error) {
+	if len(s) < secure.SecretMinLen {
+		return nil, secure.ErrSecretTooShort
+	}
+
+	return Secret(s), nil
 }
 
 // loadLog defaults to readable output in dev and JSON without source in prod.

@@ -40,3 +40,9 @@ const (
 	// for in a password; shorter ones would reject too much ("al", "jo").
 	emailPartMinLen = 3
 )
+
+// SecretMinLen is the shortest secret key Signer accepts, in bytes.
+const SecretMinLen = 32
+
+// signSeparator joins a signed value's data and MAC.
+const signSeparator = "."

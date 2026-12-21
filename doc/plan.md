@@ -28,11 +28,10 @@ cmd/web/            handlers + routes only; no .templ files
 - **Forms are form-encoded**: named inputs, `@post(url, {contentType: 'form'})`, handlers read `r.FormValue`. Signals hold UI state only (open, loading, query).
 - **Component API**: one `XProps` struct per component plus `Attrs templ.Attributes` for passthrough; zero values are sensible defaults.
 - **Signal namespace**: interactive components take a required `ID`; signals are `$<id>.<name>`, DOM ids `<id>-<part>`.
-- **Flash/toasts**: Datastar responses append a toast to `#toasts`; redirects carry the message in a short-lived signed cookie, shown and cleared by the next page.
 
-v1 components still to build: Toast, Card, Alert, Table, Tabs, Empty state.
+v1 components still to build: Card, Alert, Table, Tabs, Empty state.
 
-Suggested order: (1) ~~`views/` move + `LayoutData`~~ done ([views.md](views.md)), (2) ~~`pkg/ui` skeleton: assets, ui.css split, vendored Datastar, slots, ds helpers~~ done ([ui.md](ui.md)), (3) ~~form basics + gallery~~ done ([ui.md](ui.md#forms)), (4) ~~dialog/popover~~ done ([ui.md](ui.md#dialogs)), (5) ~~combobox~~ done ([ui.md](ui.md#combobox)), (6) toasts + flash cookie, (7) remaining feedback/layout pieces. Each step gets `doc/ui.md` / `doc/views.md` updates.
+Suggested order: (1) ~~`views/` move + `LayoutData`~~ done ([views.md](views.md)), (2) ~~`pkg/ui` skeleton: assets, ui.css split, vendored Datastar, slots, ds helpers~~ done ([ui.md](ui.md)), (3) ~~form basics + gallery~~ done ([ui.md](ui.md#forms)), (4) ~~dialog/popover~~ done ([ui.md](ui.md#dialogs)), (5) ~~combobox~~ done ([ui.md](ui.md#combobox)), (6) ~~toasts + flash cookie~~ done ([ui.md](ui.md#toasts), [web.md](web.md#toasts-and-flash)), (7) remaining feedback/layout pieces. Each step gets `doc/ui.md` / `doc/views.md` updates.
 
 ## Build order
 

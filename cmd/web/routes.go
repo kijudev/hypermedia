@@ -19,15 +19,16 @@ import (
 
 // routesDeps is what the handlers need.
 type routesDeps struct {
-	DB   *sqlite.DB
-	Auth *auth.Service
-	Log  *slog.Logger
-	Dev  bool // mounts development-only routes, like the ui gallery
+	DB     *sqlite.DB
+	Auth   *auth.Service
+	Log    *slog.Logger
+	Dev    bool // mounts development-only routes, like the ui gallery
+	Secret []byte
 }
 
 // routes returns the app's HTTP handlers.
 func routes(d routesDeps) http.Handler {
-	rn := web.NewRenderer(web.RendererOptions{ErrorPage: errorPage, Logger: d.Log})
+	rn := web.NewRenderer(web.RendererOptions{ErrorPage: errorPage, Toast: ui.Toast, Secret: d.Secret, Logger: d.Log})
 	sessions := authweb.New(authweb.Options{Auth: d.Auth, Renderer: rn})
 
 	router := chi.NewRouter()
@@ -45,12 +46,12 @@ func routes(d routesDeps) http.Handler {
 	router.Handle(views.StaticPrefix+"*", views.Static())
 
 	// The 404 page shares the layout, which shows the current user.
-	router.NotFound(sessions.Load(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	router.NotFound(sessions.Load(rn.LoadFlash(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rn.Error(w, r, apperr.NotFound("Page not found."))
-	})).ServeHTTP)
+	}))).ServeHTTP)
 
 	router.Group(func(router chi.Router) {
-		router.Use(sessions.Load)
+		router.Use(sessions.Load, rn.LoadFlash)
 
 		authHandlers{auth: d.Auth, rn: rn, sessions: sessions}.mount(router)
 

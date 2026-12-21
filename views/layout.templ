@@ -3,12 +3,14 @@ package views
 import (
 	"hypermedia/pkg/auth"
 	"hypermedia/pkg/ui"
+	"hypermedia/pkg/web"
 )
 
 // LayoutData is what the page shell needs on every page; handlers build it
 // per request.
 type LayoutData struct {
-	User *auth.User // nil for guests
+	User   *auth.User  // nil for guests
+	Toasts []web.Toast // flashes from a redirect
 }
 
 // layout is the page shell: head, styles and Datastar.
@@ -43,6 +45,7 @@ templ layout(l LayoutData, title string) {
 			<main>
 				{ children... }
 			</main>
+			@ui.Toasts(l.Toasts)
 		</body>
 	</html>
 }

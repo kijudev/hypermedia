@@ -126,6 +126,32 @@ templ galleryPage(prefix string, st states) {
 				@ui.Confirm(ui.ConfirmProps{ID: confirmBadID, Action: prefix + confirmBadPath, Label: "Delete", Title: "Delete the project?", Message: "This one fails on the server, to show the error.", Trigger: ui.Danger})
 			</div>
 		}
+		@section("toast-demos", "Toasts") {
+			<p class="hint">
+				Handlers send them with <code>rn.Notify</code>, <code>rn.Redirect</code> (a signed flash cookie carries them to the next page)
+				and <code>rn.CloseDialog</code>; errors of actions outside a form become error toasts.
+			</p>
+			<div class="cluster">
+				for _, k := range toastKinds {
+					<form method="post" action={ templ.URL(prefix + toastPath) } data-on:submit={ ui.PostForm(prefix + toastPath) }>
+						<input type="hidden" name="kind" value={ string(k) }/>
+						@ui.Button(ui.ButtonProps{Type: "submit", Variant: ui.Secondary}) {
+							{ string(k) }
+						}
+					</form>
+				}
+			</div>
+			<div class="cluster">
+				<form method="post" action={ templ.URL(prefix + flashPath) } data-on:submit={ ui.PostForm(prefix + flashPath) }>
+					@ui.Button(ui.ButtonProps{Type: "submit", Variant: ui.Secondary}) {
+						Redirect with a flash
+					}
+				</form>
+				@ui.Button(ui.ButtonProps{Variant: ui.Danger, Attrs: templ.Attributes{"data-on:click": "@post('" + prefix + failPath + "')"}}) {
+					Failing action
+				}
+			</div>
+		}
 		@section("popovers", "Popovers and menus") {
 			<div class="cluster">
 				@ui.Button(ui.ButtonProps{Variant: ui.Secondary, Attrs: ui.Toggles("galleryPopover")}) {

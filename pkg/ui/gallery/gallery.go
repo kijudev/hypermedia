@@ -61,6 +61,9 @@ func New(opts Options) http.Handler {
 	mux.HandleFunc("POST "+opts.Prefix+confirmOKPath, g.confirmOK)
 	mux.HandleFunc("POST "+opts.Prefix+confirmBadPath, g.confirmBad)
 	mux.HandleFunc("GET "+opts.Prefix+countriesPath, g.countries)
+	mux.HandleFunc("POST "+opts.Prefix+toastPath, g.toast)
+	mux.HandleFunc("POST "+opts.Prefix+flashPath, g.flash)
+	mux.HandleFunc("POST "+opts.Prefix+failPath, g.fail)
 
 	return mux
 }
@@ -98,7 +101,7 @@ func (g gallery) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	g.opts.Renderer.Redirect(w, r, g.opts.Prefix)
+	g.opts.Renderer.Redirect(w, r, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "Form sent."})
 }
 
 // dialogSubmit validates the dialog's form: errors stay in the dialog,
@@ -115,7 +118,7 @@ func (g gallery) dialogSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	g.opts.Renderer.CloseDialog(w, r, dialogID, g.opts.Prefix)
+	g.opts.Renderer.CloseDialog(w, r, dialogID, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "Project created."})
 }
 
 // dialogBody is the lazy dialog's content: patched in with JS, a page of
@@ -151,9 +154,25 @@ func (g gallery) countries(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Patch(w, r, ui.ComboboxOptions(countryID, found))
 }
 
+// toast shows a toast of the posted kind next to the current page.
+func (g gallery) toast(w http.ResponseWriter, r *http.Request) {
+	kind := web.ToastKind(r.FormValue("kind"))
+	g.opts.Renderer.Notify(w, r, web.Toast{Kind: kind, Text: toastTexts[kind]})
+}
+
+// flash redirects with a toast, as after a successful post.
+func (g gallery) flash(w http.ResponseWriter, r *http.Request) {
+	g.opts.Renderer.Redirect(w, r, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "This toast came through a redirect."})
+}
+
+// fail errors outside any form, which shows as an error toast.
+func (g gallery) fail(w http.ResponseWriter, r *http.Request) {
+	g.opts.Renderer.Error(w, r, apperr.Unavailable("The service is down, try again later."))
+}
+
 // confirmOK closes its Confirm: the action went through.
 func (g gallery) confirmOK(w http.ResponseWriter, r *http.Request) {
-	g.opts.Renderer.CloseDialog(w, r, confirmOKID, g.opts.Prefix)
+	g.opts.Renderer.CloseDialog(w, r, confirmOKID, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "Device signed out."})
 }
 
 // confirmBad fails, to show an error inside the Confirm's dialog.
@@ -164,6 +183,14 @@ func (g gallery) confirmBad(w http.ResponseWriter, r *http.Request) {
 var (
 	roles = []ui.Option{{Value: "admin", Label: "Admin"}, {Value: "editor", Label: "Editor"}, {Value: "viewer", Label: "Viewer"}}
 	plans = []ui.Option{{Value: "free", Label: "Free"}, {Value: "pro", Label: "Pro"}}
+
+	toastKinds = []web.ToastKind{web.Success, web.Info, web.Warning, web.Error}
+	toastTexts = map[web.ToastKind]string{
+		web.Success: "Saved. This hides by itself; hover to keep it.",
+		web.Info:    "Heads up: info hides by itself too.",
+		web.Warning: "Careful: warnings stay until closed.",
+		web.Error:   "Something failed: errors stay until closed.",
+	}
 
 	countries = []ui.Option{
 		{Value: "AR", Label: "Argentina"}, {Value: "AU", Label: "Australia"}, {Value: "AT", Label: "Austria"},

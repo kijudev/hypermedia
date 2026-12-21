@@ -44,3 +44,7 @@ const (
 	// comboboxEmpty is shown when the server finds no options.
 	comboboxEmpty = "No matches"
 )
+
+// toastHideAnimation is the CSS animation (ui.css) that hides success and
+// info toasts; when it ends, the toast is removed.
+const toastHideAnimation = "ui-toast-hide"
