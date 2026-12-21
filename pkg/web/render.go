@@ -156,17 +156,25 @@ func (rn *Renderer) Error(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// patchError clears every error slot on the page, then fills the message
-// slot of the form named by FormHeader (the page's when there is none) and
-// the slots of failing fields. The status is 200: Datastar ignores the
-// body of any other. Slots are filled by their contents, so their markup
-// stays with the templates.
+// patchError clears the error slots of the form named by FormHeader (of the
+// whole page when there is none), then fills its message slot and the slots
+// of failing fields. The status is 200: Datastar ignores the body of any
+// other. Slots are filled by their contents, so their markup stays with the
+// templates.
 func (rn *Renderer) patchError(w http.ResponseWriter, r *http.Request, err error) {
 	sse := datastar.NewSSE(w, r)
+	form := r.Header.Get(FormHeader)
+
+	// Emptying the slots (not removing their children) always has targets:
+	// Datastar warns about patches that match nothing.
+	slots := "." + ErrorSlotClass
+	if form != "" {
+		slots = idSelector(form) + " " + slots
+	}
 
 	errs := []error{
-		sse.RemoveElement("." + ErrorSlotClass + " > *"),
-		fillSlot(sse, FormErrorID(r.Header.Get(FormHeader)), Message(err)),
+		sse.PatchElements("", datastar.WithSelector(slots), datastar.WithMode(datastar.ElementPatchModeInner)),
+		fillSlot(sse, FormErrorID(form), Message(err)),
 	}
 
 	for _, f := range Fields(err) {
@@ -181,9 +189,15 @@ func (rn *Renderer) patchError(w http.ResponseWriter, r *http.Request, err error
 func fillSlot(sse *datastar.ServerSentEventGenerator, id, text string) error {
 	return sse.PatchElements(
 		"<span>"+html.EscapeString(text)+"</span>",
-		datastar.WithSelector(`[id="`+cssStringEscaper.Replace(id)+`"]`),
+		datastar.WithSelector(idSelector(id)),
 		datastar.WithMode(datastar.ElementPatchModeInner),
 	)
+}
+
+// idSelector matches the element with id; unlike #id it survives dots and
+// anything else in the id.
+func idSelector(id string) string {
+	return `[id="` + cssStringEscaper.Replace(id) + `"]`
 }
 
 // cssStringEscaper escapes text for a double-quoted CSS string.

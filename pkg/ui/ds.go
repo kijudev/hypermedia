@@ -45,3 +45,10 @@ func jsString(s string) string {
 }
 
 var jsStringEscaper = strings.NewReplacer(`\`, `\\`, `'`, `\'`, "\n", `\n`, "\r", `\r`)
+
+// ariaBool turns a boolean expression into "true"/"false" for an aria-*
+// attribute: data-attr would write true as an empty attribute and drop it
+// on false, neither of which ARIA understands.
+func ariaBool(expr string) string {
+	return "(" + expr + ") ? 'true' : 'false'"
+}

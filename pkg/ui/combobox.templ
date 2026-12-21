@@ -1,0 +1,88 @@
+package ui
+
+import "hypermedia/pkg/web"
+
+// ComboboxProps configure a Combobox.
+type ComboboxProps struct {
+	Field // Value is the initial option's value, Text its label
+
+	// ID is required: the signal namespace and id prefix, a JS identifier
+	// (Field.Name may have dots, an ID can't).
+	ID string
+
+	// OptionsURL is GET with the typed text; its handler reads it with
+	// ComboboxQuery and patches ComboboxOptions.
+	OptionsURL string
+
+	Text        string // label of the initial Value
+	Placeholder string
+	Attrs       templ.Attributes
+}
+
+// Combobox is a text field that searches options on the server: the user
+// must pick one, and its value posts under Name from a hidden input. Typing
+// after a pick clears the value, so an unpicked field posts "". Needs JS
+// (use a Select where it must work without).
+templ Combobox(p ComboboxProps) {
+	{{ c := combobox{id: p.ID} }}
+	<div id={ p.ID } class="field combobox" data-signals={ c.signals(p.Text, p.value()) } { p.Attrs... }>
+		<label for={ p.ID + inputSuffix }>{ p.Label }</label>
+		<div class="combobox-control">
+			<input
+				id={ p.ID + inputSuffix }
+				type="text"
+				role="combobox"
+				autocomplete="off"
+				aria-autocomplete="list"
+				aria-controls={ p.ID + listSuffix }
+				aria-describedby={ p.describedBy() }
+				if p.errText() != "" {
+					aria-invalid="true"
+				}
+				if p.Placeholder != "" {
+					placeholder={ p.Placeholder }
+				}
+				disabled?={ p.Disabled }
+				data-bind={ signalPath(p.ID, cbQuery) }
+				data-attr:aria-expanded={ ariaBool(c.sig(cbOpen)) }
+				data-attr:aria-activedescendant={ c.activeDescendant() }
+				{ templ.Attributes{"data-on:input__debounce." + comboboxDebounce: c.onInput(p.OptionsURL)}... }
+				data-on:focus={ c.onFocus(p.OptionsURL) }
+				data-on:blur={ c.onBlur() }
+				data-on:keydown={ c.onKeydown() }
+			/>
+			<input type="hidden" name={ p.Name } value={ p.value() } data-bind={ signalPath(p.ID, cbValue) }/>
+			@comboboxList(p.ID, nil, false)
+		</div>
+		<noscript><p class="hint">This field needs JavaScript.</p></noscript>
+		@hint(p.Field)
+		@errorSlot(web.FieldErrorID(p.Name), p.errText())
+	</div>
+}
+
+// ComboboxOptions is the listbox of the combobox with id, filled with opts
+// (an empty list says so): the options handler patches it,
+// rn.Patch(w, r, ui.ComboboxOptions(id, opts)).
+templ ComboboxOptions(id string, opts []Option) {
+	@comboboxList(id, opts, true)
+}
+
+// comboboxList is the listbox; loaded is false for the first render, before
+// any search ran.
+templ comboboxList(id string, opts []Option, loaded bool) {
+	{{ c := combobox{id: id} }}
+	<ul id={ id + listSuffix } role="listbox" class="combobox-list" data-show={ c.sig(cbOpen) }>
+		for i, o := range opts {
+			<li
+				id={ c.optionID(i) }
+				role="option"
+				data-attr:aria-selected={ ariaBool(c.isActive(i)) }
+				data-on:mousedown="evt.preventDefault()"
+				data-on:click={ c.pick(o) }
+			>{ o.Label }</li>
+		}
+		if loaded && len(opts) == 0 {
+			<li class="combobox-empty" role="presentation">{ comboboxEmpty }</li>
+		}
+	</ul>
+}

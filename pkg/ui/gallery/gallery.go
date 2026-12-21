@@ -7,6 +7,7 @@ package gallery
 
 import (
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -59,6 +60,7 @@ func New(opts Options) http.Handler {
 	mux.HandleFunc("GET "+opts.Prefix+dialogBodyPath, g.dialogBody)
 	mux.HandleFunc("POST "+opts.Prefix+confirmOKPath, g.confirmOK)
 	mux.HandleFunc("POST "+opts.Prefix+confirmBadPath, g.confirmBad)
+	mux.HandleFunc("GET "+opts.Prefix+countriesPath, g.countries)
 
 	return mux
 }
@@ -85,6 +87,7 @@ func (g gallery) submit(w http.ResponseWriter, r *http.Request) {
 	v.String("email", r.FormValue("email")).Required().Email()
 	v.String("role", r.FormValue("role")).Required().OneOf(values(roles)...)
 	v.String("plan", r.FormValue("plan")).Required().OneOf(values(plans)...)
+	v.String("country", r.FormValue("country")).Required().OneOf(values(countries)...)
 	v.Check(r.FormValue("agree") == "true", "agree", validate.CodeRequired)
 
 	if err := v.Err("Please fix the highlighted fields."); err != nil {
@@ -129,6 +132,25 @@ func (g gallery) dialogBody(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Page(w, r, g.opts.Page(r, "Lazy dialog", body))
 }
 
+// countries answers the combobox: the countries whose name contains what
+// was typed, at most maxCountries.
+func (g gallery) countries(w http.ResponseWriter, r *http.Request) {
+	q := strings.ToLower(ui.ComboboxQuery(r, countryID))
+
+	found := []ui.Option{}
+	for _, c := range countries {
+		if len(found) == maxCountries {
+			break
+		}
+
+		if strings.Contains(strings.ToLower(c.Label), q) {
+			found = append(found, c)
+		}
+	}
+
+	g.opts.Renderer.Patch(w, r, ui.ComboboxOptions(countryID, found))
+}
+
 // confirmOK closes its Confirm: the action went through.
 func (g gallery) confirmOK(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.CloseDialog(w, r, confirmOKID, g.opts.Prefix)
@@ -142,6 +164,21 @@ func (g gallery) confirmBad(w http.ResponseWriter, r *http.Request) {
 var (
 	roles = []ui.Option{{Value: "admin", Label: "Admin"}, {Value: "editor", Label: "Editor"}, {Value: "viewer", Label: "Viewer"}}
 	plans = []ui.Option{{Value: "free", Label: "Free"}, {Value: "pro", Label: "Pro"}}
+
+	countries = []ui.Option{
+		{Value: "AR", Label: "Argentina"}, {Value: "AU", Label: "Australia"}, {Value: "AT", Label: "Austria"},
+		{Value: "BE", Label: "Belgium"}, {Value: "BR", Label: "Brazil"}, {Value: "CA", Label: "Canada"},
+		{Value: "CL", Label: "Chile"}, {Value: "CN", Label: "China"}, {Value: "CZ", Label: "Czechia"},
+		{Value: "DK", Label: "Denmark"}, {Value: "EG", Label: "Egypt"}, {Value: "EE", Label: "Estonia"},
+		{Value: "FI", Label: "Finland"}, {Value: "FR", Label: "France"}, {Value: "DE", Label: "Germany"},
+		{Value: "GR", Label: "Greece"}, {Value: "HU", Label: "Hungary"}, {Value: "IS", Label: "Iceland"},
+		{Value: "IN", Label: "India"}, {Value: "IE", Label: "Ireland"}, {Value: "IT", Label: "Italy"},
+		{Value: "JP", Label: "Japan"}, {Value: "KE", Label: "Kenya"}, {Value: "LT", Label: "Lithuania"},
+		{Value: "MX", Label: "Mexico"}, {Value: "NL", Label: "Netherlands"}, {Value: "NZ", Label: "New Zealand"},
+		{Value: "NO", Label: "Norway"}, {Value: "PL", Label: "Poland"}, {Value: "PT", Label: "Portugal"},
+		{Value: "ES", Label: "Spain"}, {Value: "SE", Label: "Sweden"}, {Value: "CH", Label: "Switzerland"},
+		{Value: "UA", Label: "Ukraine"}, {Value: "GB", Label: "United Kingdom"}, {Value: "US", Label: "United States"},
+	}
 )
 
 func values(opts []ui.Option) []string {

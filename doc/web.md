@@ -66,7 +66,7 @@ if err != nil {
 
 | Request                      | Response                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------ |
-| Datastar                     | **200** SSE: clear every `.error-slot`, fill the message slot of the form named in the `X-Form` header (`#form-error-<id>`, or the page's `#form-error` without it) and each failing field's slot. Datastar ignores bodies of non-200 responses. |
+| Datastar                     | **200** SSE: empty the `.error-slot`s of the form named in the `X-Form` header (of the whole page without it), fill the message slot of the form named in the `X-Form` header (`#form-error-<id>`, or the page's `#form-error` without it) and each failing field's slot. Datastar ignores bodies of non-200 responses. |
 | `Accept: text/html`          | real status + `ErrorPage` with the request ID                                  |
 | anything else                | real status + JSON (`WriteJSONError`)                                          |
 

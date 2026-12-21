@@ -195,15 +195,18 @@ func TestRendererFormErrorRendersTheFormAgainWithoutJS(t *testing.T) {
 	}
 }
 
-func TestRendererErrorFillsTheSlotOfTheFormNamedInTheHeader(t *testing.T) {
+func TestRendererErrorStaysInTheFormNamedInTheHeader(t *testing.T) {
 	r := datastarRequest(http.MethodPost, "/")
 	r.Header.Set(web.FormHeader, "login")
 
 	rec := httptest.NewRecorder()
 	newRenderer().Error(rec, r, apperr.Invalid("Nope."))
 
-	if want := `selector [id="` + web.FormErrorID("login") + `"]`; !strings.Contains(rec.Body.String(), want) {
-		t.Errorf("patch lacks %s:\n%s", want, rec.Body.String())
+	// Only that form's slots are cleared: other forms keep their messages.
+	for _, want := range []string{`selector [id="login"] .error-slot`, `selector [id="` + web.FormErrorID("login") + `"]`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("patch lacks %s:\n%s", want, rec.Body.String())
+		}
 	}
 }
 

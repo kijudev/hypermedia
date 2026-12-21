@@ -18,10 +18,15 @@ const (
 	dialogBodyPath = "/dialog-body"
 	confirmOKPath  = "/confirm/ok"
 	confirmBadPath = "/confirm/fail"
+	countriesPath  = "/countries"
 
 	// Ids of the demo dialogs.
 	dialogID     = "galleryDialog"
 	lazyID       = "galleryLazy"
 	confirmOKID  = "galleryConfirmOk"
 	confirmBadID = "galleryConfirmFail"
+	countryID    = "galleryCountry"
+
+	// maxCountries caps the combobox's options per search.
+	maxCountries = 8
 )

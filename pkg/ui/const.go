@@ -30,3 +30,17 @@ const (
 	// identifier for its signals.
 	confirmFormSuffix = "Form"
 )
+
+// Combobox tuning and part ids.
+const (
+	// comboboxDebounce is how long typing pauses before the options load.
+	comboboxDebounce = "200ms"
+
+	// Combobox parts: "<id>-input", "<id>-list", "<id>-opt-<i>".
+	inputSuffix  = "-input"
+	listSuffix   = "-list"
+	optionSuffix = "-opt-"
+
+	// comboboxEmpty is shown when the server finds no options.
+	comboboxEmpty = "No matches"
+)

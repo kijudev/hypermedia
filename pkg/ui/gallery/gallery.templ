@@ -68,12 +68,18 @@ templ galleryPage(prefix string, st states) {
 		@section("form", "Form") {
 			<p class="hint">
 				Posts with a delay, then validates on the server. With JS, errors patch in and the button spins;
-				without JS, the page comes back with your values and the errors.
+				without JS, the page comes back with your values and the errors (the combobox needs JS).
 			</p>
 			@ui.Form(ui.FormProps{ID: formID, Action: prefix + formPath, State: st.form}) {
 				@ui.Input(ui.InputProps{Field: ui.Field{Name: "name", Label: "Name", State: st.form}, Autocomplete: "name"})
 				@ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", State: st.form}, Type: "email", Autocomplete: "email"})
 				@ui.Select(ui.SelectProps{Field: ui.Field{Name: "role", Label: "Role", State: st.form}, Options: roles, Placeholder: "Pick a role"})
+				@ui.Combobox(ui.ComboboxProps{
+					Field:       ui.Field{Name: "country", Label: "Country", Hint: "Type to search; you must pick one.", State: st.form},
+					ID:          countryID,
+					OptionsURL:  prefix + countriesPath,
+					Placeholder: "Search countries",
+				})
 				@ui.RadioGroup(ui.RadioGroupProps{Field: ui.Field{Name: "plan", Label: "Plan", State: st.form}, Options: plans})
 				@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "agree", Label: "I agree to the terms", State: st.form}})
 				<div class="cluster">

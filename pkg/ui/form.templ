@@ -28,7 +28,7 @@ templ Form(p FormProps) {
 		method="post"
 		action={ templ.URL(p.Action) }
 		data-indicator={ signalPath(p.ID, busySignal) }
-		data-attr:aria-busy={ Sig(p.ID, busySignal) }
+		data-attr:aria-busy={ ariaBool(Sig(p.ID, busySignal)) }
 		data-on:submit={ Sig(p.ID, busySignal) + " || " + postFormAs(p.Action, p.ID) }
 		{ p.Attrs... }
 	>

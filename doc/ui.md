@@ -12,6 +12,7 @@ pkg/ui/
   form.templ     Form
   dialog.templ   Dialog, DialogBody, Confirm
   popover.templ  Popover, Menu
+  combobox.*     Combobox, ComboboxOptions, ComboboxQuery
   invoke.go      Opens, Closes, Toggles: button attributes for them
   slots.templ    FieldError, FormError
   gallery/       the showcase, mounted at /dev/ui in dev mode
@@ -143,6 +144,31 @@ A button opening a small dialog with the message; only its Danger button posts `
 
 `Popover` is a native popover panel; `Menu` is one listing links and buttons, one per row, reached with Tab (no `role=menu`: a plain list is right for site actions and navigation). `ui.Toggles(id)` makes a button toggle it (`popovertarget`); clicking outside or Escape closes it. CSS anchor positioning places it under its button and flips it near the screen edge; browsers without it show it centered.
 
+## Combobox
+
+A text field that searches options on the server; the user must pick one. Single value, needs JS (use a `Select` where it must work without).
+
+```templ
+@ui.Combobox(ui.ComboboxProps{
+	Field:      ui.Field{Name: "country", Label: "Country", Value: u.Country, State: f},
+	ID:         "country",
+	OptionsURL: "/countries",
+	Text:       countryName(u.Country), // label of the initial Value
+})
+```
+
+```go
+func (h x) countries(w http.ResponseWriter, r *http.Request) {
+	q := ui.ComboboxQuery(r, "country")
+	h.rn.Patch(w, r, ui.ComboboxOptions("country", h.svc.SearchCountries(r.Context(), q)))
+}
+```
+
+- The picked option's `Value` posts under `Name` from a hidden input; the visible input shows its `Label`. Typing after a pick clears the value, and leaving the field without picking clears the text, so what shows always matches what posts (`""` when nothing was picked: validate it with `Required`).
+- Options load on focus and as you type (debounced), sending only `$<id>.q`. The handler gets the text with `ComboboxQuery(r, id)` and patches `ComboboxOptions(id, opts)`; an empty result shows "No matches".
+- Keys: ArrowDown/ArrowUp move the highlight (`aria-activedescendant`), Enter picks, Escape closes; a click picks too.
+- Signals: `$<id>.q` (sent), `$<id>._value`, `._open`, `._active` (browser only). Parts: `<id>-input`, `<id>-list`, `<id>-opt-<i>`.
+
 ## Layout primitives
 
 CSS classes, no components: `.stack` (vertical, `--content` wide), `.cluster` (wrapping row), `.card`.
@@ -166,3 +192,6 @@ Where [web.Renderer](web.md#errors) puts error messages. The controls and `Form`
 - One `XProps` struct per component plus `Attrs templ.Attributes` for passthrough; zero values are sensible defaults.
 - Interactive components take a required `ID`, a valid JS identifier (`country`, `newUser`): their signals are `$<id>.<name>` (`ui.Sig`), their DOM ids `<id>-<part>`.
 - Native elements first (`<dialog>`, popover, `<details>`); Datastar drives them.
+- Signals the server doesn't need start with `_` (Datastar never sends them).
+- Datastar expressions too long for an attribute are built in Go from named parts (see `combobox.go`).
+- `aria-*` booleans through `data-attr` go through `ariaBool`: Datastar writes `true` as an empty attribute and drops `false`, which ARIA doesn't understand.

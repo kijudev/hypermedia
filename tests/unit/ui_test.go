@@ -127,3 +127,37 @@ func TestConfirmOpensADialogWhoseFormPostsTheAction(t *testing.T) {
 		}
 	}
 }
+
+func TestComboboxServerContract(t *testing.T) {
+	// The options request carries the typed text in Datastar's signals.
+	r := httptest.NewRequest(http.MethodGet, "/countries?datastar="+url.QueryEscape(`{"country":{"q":"po"},"other":1}`), nil)
+	if got := ui.ComboboxQuery(r, "country"); got != "po" {
+		t.Errorf("ComboboxQuery = %q, want po", got)
+	}
+
+	if got := ui.ComboboxQuery(httptest.NewRequest(http.MethodGet, "/countries", nil), "country"); got != "" {
+		t.Errorf("ComboboxQuery without signals = %q, want empty", got)
+	}
+
+	// Picking an option sets the hidden value and the visible text.
+	list := render(t, ui.ComboboxOptions("country", []ui.Option{{Value: "PL", Label: "Poland"}}))
+	for _, want := range []string{`id="country-list"`, `id="country-opt-0"`, `$country._value = &#39;PL&#39;`, `$country.q = &#39;Poland&#39;`} {
+		if !strings.Contains(list, want) {
+			t.Errorf("options lack %s:\n%s", want, list)
+		}
+	}
+
+	if empty := render(t, ui.ComboboxOptions("country", nil)); !strings.Contains(empty, "No matches") {
+		t.Errorf("an empty result doesn't say so:\n%s", empty)
+	}
+
+	// The field posts the value from a hidden input under its name.
+	field := render(t, ui.Combobox(ui.ComboboxProps{Field: ui.Field{Name: "country_id", Label: "Country", Value: "PL"}, ID: "country", Text: "Poland"}))
+	if !strings.Contains(field, `type="hidden" name="country_id" value="PL"`) {
+		t.Errorf("combobox lacks its hidden input:\n%s", field)
+	}
+
+	if strings.Contains(render(t, ui.Combobox(ui.ComboboxProps{Field: ui.Field{Name: "c"}, ID: "c"})), "No matches") {
+		t.Error("a fresh combobox says no matches before any search")
+	}
+}
