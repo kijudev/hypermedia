@@ -1,0 +1,64 @@
+/* Base element styles: plain HTML looks right without classes. */
+@layer ui.base {
+	body {
+		font-family: var(--font-sans);
+		background: var(--color-bg);
+		color: var(--color-fg);
+	}
+
+	a {
+		color: var(--color-accent);
+		text-underline-offset: var(--underline-offset);
+	}
+
+	h1 {
+		font-size: var(--text-xl);
+	}
+
+	h2 {
+		font-size: var(--text-lg);
+	}
+
+	label {
+		font-weight: var(--weight-medium);
+	}
+
+	:is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+		width: 100%;
+		padding: var(--space-2) var(--space-3);
+		background: var(--color-surface);
+		border: var(--border);
+		border-radius: var(--radius-md);
+
+		&:focus-visible {
+			outline: var(--focus-ring);
+			outline-offset: var(--focus-offset);
+		}
+
+		&[aria-invalid="true"] {
+			border-color: var(--color-danger);
+		}
+
+		&:disabled {
+			opacity: var(--opacity-disabled);
+		}
+	}
+
+	textarea {
+		resize: vertical;
+	}
+
+	input:is([type="checkbox"], [type="radio"]) {
+		accent-color: var(--color-accent);
+		width: var(--size-check);
+		height: var(--size-check);
+	}
+
+	button {
+		cursor: pointer;
+	}
+
+	:focus-visible {
+		outline-color: var(--color-accent);
+	}
+}

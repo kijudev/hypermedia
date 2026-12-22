@@ -6,8 +6,8 @@ import (
 	"github.com/a-h/templ"
 
 	"hypermedia/pkg/auth/authweb"
+	"hypermedia/pkg/views"
 	"hypermedia/pkg/web"
-	"hypermedia/views"
 )
 
 // layoutData is what the page shell shows for r: the current user, if any,

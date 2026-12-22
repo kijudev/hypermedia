@@ -13,10 +13,10 @@ Scope stays core: no password reset, email verification or login throttling yet.
 
 ## Views and UI kit
 
-Decided 2026-12-21. Two layers: `views/` (app markup) built from `pkg/ui` (a component kit with no app knowledge).
+Decided 2026-12-21. Two layers: `views/` (app markup; moved to `pkg/views` on 2026-12-22, CSS split into per-component files with tokens) built from `pkg/ui` (a component kit with no app knowledge).
 
 ```
-views/              package views, one file per area; any cmd/* can import it
+pkg/views/          package views, one file per area; any cmd/* can import it
   (built: see views.md)
 pkg/ui/             component kit (skeleton built: see ui.md)
   button.templ field.templ form.templ combobox.templ dialog.templ ...

@@ -1,8 +1,7 @@
 // Package ui is the component kit: templ components, their stylesheet and
 // the Datastar client, embedded. It knows nothing about the app.
 //
-//	<link rel="stylesheet" href={ ui.Asset("ui.css") }/>
-//	<script type="module" src={ ui.Asset("datastar.js") }></script>
+//	<head>@ui.Head() ...app stylesheet...</head>
 //	router.Handle(ui.StaticPrefix+"*", ui.Static())
 package ui
 
@@ -29,7 +28,23 @@ var assets = sync.OnceValue(func() *web.Assets {
 	return web.NewAssets(files, StaticPrefix)
 })
 
-// Asset is the hashed URL of an embedded file: "ui.css" or "datastar.js".
+// stylesheets are the kit's CSS files in load order: tokens.css first, as
+// it declares the cascade layers; base styles; then one file per component.
+var stylesheets = []string{
+	"css/tokens.css",
+	"css/reset.css",
+	"css/base.css",
+	"css/layout.css",
+	"css/button.css",
+	"css/form.css",
+	"css/dialog.css",
+	"css/popover.css",
+	"css/combobox.css",
+	"css/toast.css",
+}
+
+// Asset is the hashed URL of an embedded file: "css/button.css" or
+// "datastar.js".
 func Asset(name string) string {
 	return assets().URL(name)
 }

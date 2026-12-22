@@ -9,9 +9,9 @@ Read [doc/README.md](doc/README.md) first. It indexes one short page per package
 ## Layout
 
 - `cmd/web/` - the app, one flat `package main`: `main.go` (what runs in which order, via `run.Run`), `app.go` (wiring; modules plug in at the bottom: migrations, handlers), `routes.go` (chi routes), `config.go` (settings), `views.go` (layout data for views)
-- `views/` - all app markup in one `package views` (pages, partials, layout, error page); views get data as explicit params, never from ctx (doc/views.md)
-- `pkg/ui/` - the component kit: templ components, ui.css, vendored Datastar (doc/ui.md)
-- `pkg/` - reusable code; most of the template lives here; never imports `cmd/` or `views/`
+- `pkg/ui/` - the component kit: templ components, its stylesheets (`static/css/`, tokens in `tokens.css`), vendored Datastar (doc/ui.md)
+- `pkg/views/` - all app markup in one `package views` (pages, partials, layout, error page) and the app's `app.css`; views get data as explicit params, never from ctx (doc/views.md)
+- `pkg/` - reusable code; most of the template lives here; never imports `cmd/`, and only `cmd/` imports `pkg/views`
 - `tests/` - tests, outside the source tree
 - `doc/` - package docs
 
@@ -37,7 +37,7 @@ Run inside the dev shell (`nix develop`, or direnv).
 - Jobs (`pkg/jobs`) run at least once: handlers must be safe to repeat; job kinds are stable strings; enqueue with `WithTx` next to the business write (doc/jobs.md).
 - Validate input with `pkg/validate` (doc/validate.md); field names are dot paths (`items.0.name`). Field errors are codes + params (JSON-friendly), never text.
 - Messages for config and parse errors never include the value (it may be a secret).
-- Pure modern CSS, no Tailwind: the kit's `pkg/ui/static/ui.css` (layers `ui.reset`, `ui.base`, `ui.components`) and the app's `views/static/style.css` (layer `app`, wins; restyle the kit through its tokens). Components and Datastar helpers come from `pkg/ui` (doc/ui.md); a new component gets a section in the gallery (`/dev/ui`, dev mode); Datastar is vendored (`just datastar`).
+- Pure modern CSS, no Tailwind: the kit's `pkg/ui/static/css/` (`tokens.css` first, then reset, base and one file per component; layers `ui.tokens`, `ui.reset`, `ui.base`, `ui.components`) and the app's `pkg/views/static/app.css` (layer `app`, wins). Every color, space, radius, border, shadow, size and duration is a token in `tokens.css`; other CSS uses only `var(--...)`, and the app restyles the kit by overriding tokens. A new component gets its own CSS file, listed in `stylesheets` (`pkg/ui/ui.go`). Components and Datastar helpers come from `pkg/ui` (doc/ui.md); a new component gets a section in the gallery (`/dev/ui`, dev mode); Datastar is vendored (`just datastar`).
 - Writing: use "-", never em or en dashes.
 - No magic numbers: tunable values, sizes, timeouts and defaults are named constants in the package's `const.go` (defaults other packages need are exported as `Default*`); enum values stay next to their type.
 - Go style: leave a blank line after `if`/`for` blocks, before `defer` and before the final `return`.

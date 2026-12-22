@@ -19,7 +19,7 @@ Short guides to the template's building blocks. Each page covers what a package 
 | [mail.md](mail.md)         | `pkg/mail`                      | Mailer interface; console mailer for dev                      |
 | [auth.md](auth.md)         | `pkg/auth`, `pkg/auth/authweb`  | Email/password login, server-side sessions, cookie middleware |
 | [ui.md](ui.md)             | `pkg/ui`                        | Component kit: assets, CSS layers, Datastar helpers, error slots |
-| [views.md](views.md)       | `views`                         | App markup: page shell, pages, partials; data passed explicitly |
+| [views.md](views.md)       | `pkg/views`                     | App markup and app.css: page shell, pages, partials; data passed explicitly |
 | [web.md](web.md)           | `pkg/web`                       | Middleware, renderer (pages, patches, errors), HTTP server    |
 | [run.md](run.md)           | `pkg/run`                       | Start services in order, stop in reverse on signal or failure |
 

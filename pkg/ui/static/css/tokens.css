@@ -1,0 +1,98 @@
+/*
+ * Design tokens: every color, size, space, border, shadow and timing the kit
+ * uses. Components read only these, so restyling is overriding a few of
+ * them on :root in the app's stylesheet (layer app wins).
+ *
+ * Two tiers: scales derive from a few base knobs (--space, --radius, --text)
+ * so one override shifts a whole scale; semantic tokens say what a value is
+ * for. Colors use light-dark() and follow the OS theme.
+ *
+ * Loaded first: it declares the layer order for every stylesheet after it.
+ */
+@layer ui.tokens, ui.reset, ui.base, ui.components, app;
+
+@layer ui.tokens {
+	:root {
+		color-scheme: light dark;
+
+		/* Colors */
+		--color-bg: light-dark(#f6f6f4, #121212);
+		--color-surface: light-dark(#ffffff, #1c1c1c);
+		--color-fg: light-dark(#1a1a1a, #ececec);
+		--color-muted: light-dark(#5f5f5f, #a3a3a3);
+		--color-border: light-dark(#dcdcd8, #333333);
+		--color-accent: oklch(58% 0.17 255);
+		--color-accent-fg: white;
+		--color-danger: light-dark(#b00020, #ff8a80);
+		--color-danger-fg: var(--color-surface);
+		--color-success: light-dark(#1a7f37, #4ac26b);
+		--color-warning: light-dark(#9a6700, #d29922);
+
+		/* Interaction states, derived from the colors above */
+		--color-accent-hover: oklch(from var(--color-accent) calc(l - 0.06) c h);
+		--color-danger-hover: oklch(from var(--color-danger) calc(l - 0.06) c h);
+		--color-surface-hover: color-mix(in oklch, var(--color-surface), var(--color-fg) 6%);
+		--color-hover: color-mix(in oklch, transparent, var(--color-fg) 8%);
+		--color-selected: color-mix(in oklch, transparent, var(--color-accent) 15%);
+		--opacity-disabled: 0.5;
+
+		/* Overlays */
+		--backdrop: rgb(0 0 0 / 0.4);
+		--shadow-sm: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+		--shadow-lg: 0 1rem 3rem rgb(0 0 0 / 0.25);
+
+		/* Spacing: one base, a scale from it */
+		--space: 1rem;
+		--space-1: calc(var(--space) * 0.25);
+		--space-2: calc(var(--space) * 0.5);
+		--space-3: calc(var(--space) * 0.75);
+		--space-4: var(--space);
+		--space-5: calc(var(--space) * 1.5);
+		--space-6: calc(var(--space) * 3);
+
+		/* Radii */
+		--radius: 0.5rem;
+		--radius-sm: calc(var(--radius) * 0.75);
+		--radius-md: var(--radius);
+		--radius-lg: calc(var(--radius) * 1.5);
+		--radius-round: 50%;
+
+		/* Borders and focus */
+		--border-width: 1px;
+		--border-width-md: 2px;
+		--border-width-lg: 4px;
+		--border: var(--border-width) solid var(--color-border);
+		--focus-ring: var(--border-width-md) solid var(--color-accent);
+		--focus-offset: 2px;
+
+		/* Type */
+		--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+		--text: 1rem;
+		--text-sm: calc(var(--text) * 0.875);
+		--text-md: var(--text);
+		--text-lg: calc(var(--text) * 1.25);
+		--text-xl: calc(var(--text) * 1.75);
+		--leading: 1.5;
+		--leading-tight: 1.15;
+		--weight-medium: 500;
+		--weight-bold: 700;
+		--underline-offset: 0.15em;
+
+		/* Sizes */
+		--size-content: 28rem; /* stacks, cards, dialogs */
+		--size-toast: 22rem;
+		--size-menu: 10rem; /* a menu's minimum width */
+		--size-listbox: 16rem; /* a combobox list's maximum height */
+		--size-check: 1rem; /* checkboxes and radios */
+
+		/* Motion */
+		--duration-fast: 0.2s;
+		--duration-normal: 0.3s;
+		--duration-spin: 0.6s;
+		--toast-delay: 5s; /* success and info toasts hide after it */
+
+		/* Stacking */
+		--z-dropdown: 10;
+		--z-toast: 100;
+	}
+}

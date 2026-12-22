@@ -1,0 +1,35 @@
+/* Dialog: a native modal; the header holds the title and close button. */
+@layer ui.components {
+	dialog.dialog {
+		width: min(100% - 2 * var(--space-4), var(--size-content));
+		margin: auto;
+		padding: var(--space-5);
+		background: var(--color-surface);
+		color: var(--color-fg);
+		border: var(--border);
+		border-radius: var(--radius-lg);
+		box-shadow: var(--shadow-lg);
+
+		&::backdrop {
+			background: var(--backdrop);
+		}
+
+		& > header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--space-4);
+			margin-bottom: var(--space-4);
+		}
+
+		& .dialog-body,
+		& form {
+			display: grid;
+			gap: var(--space-4);
+		}
+
+		& .actions {
+			justify-content: flex-end;
+		}
+	}
+}

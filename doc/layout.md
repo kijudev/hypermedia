@@ -3,7 +3,6 @@
 Go + templ + Datastar + SQLite, with a Nix dev shell and `just`.
 
 ```
-views/         the app's markup, package views (see views.md); shared by any cmd/*
 cmd/web/       the app, one flat package main:
   main.go      config, logger, app, then run.Run with the services in order
   app.go       wiring: database, migrations, events, jobs; modules plug in at the bottom
@@ -12,12 +11,14 @@ cmd/web/       the app, one flat package main:
   views.go     glue to views: layoutData(r), page(rn, view), errorPage
   config.go    settings, grouped by area
   const.go     defaults and limits
-pkg/           reusable code with no app knowledge; most of the template lives here
+pkg/           reusable code; most of the template lives here
+  ui/          the component kit and its stylesheets (see ui.md)
+  views/       the app's markup and stylesheet, built from ui (see views.md); shared by any cmd/*
 tests/         tests, kept outside the source tree
 doc/           these docs
 ```
 
-Rule of thumb: `pkg/` never imports `cmd/` or `views/`; `views/` never imports `cmd/`. If something in `pkg/` needs app details, pass them in.
+Rule of thumb: `pkg/` never imports `cmd/`, and no `pkg/` package imports `pkg/views` (the one app-specific package there). If something in `pkg/` needs app details, pass them in.
 
 ## Tooling
 

@@ -2,9 +2,11 @@ package unit
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -44,13 +46,22 @@ func TestErrorSlotsMatchTheRenderer(t *testing.T) {
 	}
 }
 
-func TestStaticServesKitFiles(t *testing.T) {
-	for _, name := range []string{"ui.css", "datastar.js"} {
+func TestHeadLinksServedKitFiles(t *testing.T) {
+	head := render(t, ui.Head())
+
+	// tokens.css declares the cascade layers, so it must load first.
+	urls := regexp.MustCompile(`(?:href|src)="([^"]+)"`).FindAllStringSubmatch(head, -1)
+	if len(urls) == 0 || !strings.Contains(urls[0][1], "tokens.css") {
+		t.Fatalf("head doesn't start with tokens.css:\n%s", head)
+	}
+
+	for _, u := range urls {
+		target := html.UnescapeString(u[1])
 		rec := httptest.NewRecorder()
-		ui.Static().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, ui.Asset(name), nil))
+		ui.Static().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 
 		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
-			t.Errorf("%s: status %d, %d bytes", name, rec.Code, rec.Body.Len())
+			t.Errorf("%s: status %d, %d bytes", target, rec.Code, rec.Body.Len())
 		}
 	}
 }

@@ -1,0 +1,52 @@
+/* Popover: a panel next to its button where anchor positioning works,
+   centered (the browser default) where it doesn't. */
+@layer ui.components {
+	[popover].popover {
+		padding: var(--space-3);
+		background: var(--color-surface);
+		color: var(--color-fg);
+		border: var(--border);
+		border-radius: var(--radius-md);
+		box-shadow: var(--shadow-sm);
+
+		@supports (position-area: block-end) {
+			inset: auto;
+			margin: var(--space-1) 0;
+			position-area: block-end span-inline-end;
+			position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+		}
+	}
+
+	/* Menu: a popover of links and buttons, one per row. The browser hides
+	   it while closed. */
+	[popover].menu {
+		min-width: var(--size-menu);
+		padding: var(--space-1);
+
+		&:popover-open {
+			display: grid;
+		}
+
+		& form {
+			display: contents;
+		}
+
+		& :is(a, button) {
+			display: block;
+			width: 100%;
+			padding: var(--space-2) var(--space-3);
+			border: 0;
+			border-radius: var(--radius-sm);
+			background: none;
+			color: var(--color-fg);
+			font: inherit;
+			text-align: start;
+			text-decoration: none;
+
+			&:hover,
+			&:focus-visible {
+				background: var(--color-hover);
+			}
+		}
+	}
+}

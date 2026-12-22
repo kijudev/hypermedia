@@ -1,0 +1,75 @@
+/* Toasts: stacked in the bottom corner. Success and info fade out on their
+   own (Datastar removes them when the animation ends); hovering pauses
+   that. --toast-color is the kind's color, on the leading edge. */
+@layer ui.components {
+	.toasts {
+		position: fixed;
+		inset-block-end: var(--space-4);
+		inset-inline-end: var(--space-4);
+		z-index: var(--z-toast);
+		display: grid;
+		gap: var(--space-2);
+		width: min(100% - 2 * var(--space-4), var(--size-toast));
+	}
+
+	.toast {
+		--toast-color: var(--color-accent);
+
+		display: flex;
+		align-items: start;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+		background: var(--color-surface);
+		color: var(--color-fg);
+		border: var(--border);
+		border-inline-start: var(--border-width-lg) solid var(--toast-color);
+		border-radius: var(--radius-md);
+		box-shadow: var(--shadow-sm);
+		animation: ui-toast-in var(--duration-fast) ease-out;
+
+		& p {
+			flex: 1;
+			align-self: center;
+		}
+
+		& .close {
+			padding-block: 0;
+		}
+
+		&.success {
+			--toast-color: var(--color-success);
+		}
+
+		&.warning {
+			--toast-color: var(--color-warning);
+		}
+
+		&.error {
+			--toast-color: var(--color-danger);
+		}
+
+		&:is(.success, .info) {
+			animation:
+				ui-toast-in var(--duration-fast) ease-out,
+				ui-toast-hide var(--duration-normal) ease-in var(--toast-delay) forwards;
+
+			&:hover {
+				animation-play-state: paused;
+			}
+		}
+	}
+
+	@keyframes ui-toast-in {
+		from {
+			opacity: 0;
+			translate: 0 var(--space-2);
+		}
+	}
+
+	@keyframes ui-toast-hide {
+		to {
+			opacity: 0;
+			visibility: hidden;
+		}
+	}
+}

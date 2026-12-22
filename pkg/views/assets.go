@@ -22,7 +22,7 @@ var assets = sync.OnceValue(func() *web.Assets {
 	return web.NewAssets(files, StaticPrefix)
 })
 
-// Asset is the hashed URL of an app file, e.g. "style.css".
+// Asset is the hashed URL of an app file, e.g. "app.css".
 func Asset(name string) string {
 	return assets().URL(name)
 }

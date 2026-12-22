@@ -13,8 +13,8 @@ import (
 	"hypermedia/pkg/sqlite"
 	"hypermedia/pkg/ui"
 	"hypermedia/pkg/ui/gallery"
+	"hypermedia/pkg/views"
 	"hypermedia/pkg/web"
-	"hypermedia/views"
 )
 
 // routesDeps is what the handlers need.

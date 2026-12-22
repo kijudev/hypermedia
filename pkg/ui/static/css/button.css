@@ -1,0 +1,76 @@
+/* Button: primary by default, variants as extra classes. */
+@layer ui.components {
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-4);
+		border: var(--border-width) solid transparent;
+		border-radius: var(--radius-md);
+		background: var(--color-accent);
+		color: var(--color-accent-fg);
+		font-weight: var(--weight-medium);
+		text-decoration: none;
+		cursor: pointer;
+
+		&:hover {
+			background: var(--color-accent-hover);
+		}
+
+		&:focus-visible {
+			outline: var(--focus-ring);
+			outline-offset: var(--focus-offset);
+		}
+
+		&:disabled {
+			opacity: var(--opacity-disabled);
+			cursor: not-allowed;
+		}
+
+		&.secondary {
+			background: var(--color-surface);
+			border-color: var(--color-border);
+			color: var(--color-fg);
+
+			&:hover {
+				background: var(--color-surface-hover);
+			}
+		}
+
+		&.danger {
+			background: var(--color-danger);
+			color: var(--color-danger-fg);
+
+			&:hover {
+				background: var(--color-danger-hover);
+			}
+		}
+
+		&.ghost {
+			background: none;
+			color: var(--color-fg);
+
+			&:hover {
+				background: var(--color-hover);
+			}
+		}
+
+		&.link {
+			padding: 0;
+			border: 0;
+			background: none;
+			color: var(--color-accent);
+			font-weight: inherit;
+			text-decoration: underline;
+			text-underline-offset: var(--underline-offset);
+		}
+
+		/* The x of dialogs and toasts. */
+		&.close {
+			padding: var(--space-1) var(--space-2);
+			font-size: var(--text-lg);
+			line-height: 1;
+		}
+	}
+}

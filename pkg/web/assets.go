@@ -50,7 +50,7 @@ func NewAssets(fsys fs.FS, prefix string) *Assets {
 	}
 }
 
-// URL is the hashed URL of the file name ("ui.css" -> "/static/ui/ui.css?v=...").
+// URL is the hashed URL of the file name ("app.css" -> "/static/app/app.css?v=...").
 // An unknown name gets no hash, so its link shows up as a 404.
 func (a *Assets) URL(name string) string {
 	hash, ok := a.hashes[name]

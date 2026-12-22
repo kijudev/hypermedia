@@ -7,8 +7,8 @@ import (
 
 	"hypermedia/pkg/auth"
 	"hypermedia/pkg/auth/authweb"
+	"hypermedia/pkg/views"
 	"hypermedia/pkg/web"
-	"hypermedia/views"
 )
 
 // authHandlers are the login, register and logout routes.

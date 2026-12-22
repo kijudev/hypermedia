@@ -1,0 +1,45 @@
+/* Combobox: the listbox drops under the input. */
+@layer ui.components {
+	.combobox-control {
+		position: relative;
+	}
+
+	.combobox-list {
+		position: absolute;
+		inset-inline: 0;
+		top: 100%;
+		z-index: var(--z-dropdown);
+		max-height: var(--size-listbox);
+		overflow-y: auto;
+		margin: var(--space-1) 0 0;
+		padding: var(--space-1);
+		list-style: none;
+		background: var(--color-surface);
+		border: var(--border);
+		border-radius: var(--radius-md);
+		box-shadow: var(--shadow-sm);
+
+		/* nothing loaded yet, or no JS */
+		&:empty {
+			display: none;
+		}
+
+		& > li {
+			padding: var(--space-2) var(--space-3);
+			border-radius: var(--radius-sm);
+		}
+
+		& [role="option"] {
+			cursor: pointer;
+
+			&:hover,
+			&[aria-selected="true"] {
+				background: var(--color-selected);
+			}
+		}
+
+		& .combobox-empty {
+			color: var(--color-muted);
+		}
+	}
+}

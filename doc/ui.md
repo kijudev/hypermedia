@@ -4,7 +4,8 @@
 
 ```
 pkg/ui/
-  ui.go          Asset, Static: the embedded files
+  ui.go          Asset, Static: the embedded files; stylesheets, their load order
+  head.templ     Head: the kit's <link>s and Datastar
   ds.go          Datastar expression helpers
   field.go       Field, Option: what form controls share
   field.templ    Input, Textarea, Select, Checkbox, RadioGroup
@@ -18,34 +19,60 @@ pkg/ui/
   slots.templ    FieldError, FormError
   gallery/       the showcase, mounted at /dev/ui in dev mode
   static/
-    ui.css       reset, tokens, base element styles, components
+    css/
+      tokens.css   every design value as a variable; declares the layers
+      reset.css    a small modern reset
+      base.css     plain elements: body, links, headings, inputs
+      layout.css   .stack, .cluster, .card
+      button.css, form.css, dialog.css, popover.css, combobox.css, toast.css
     datastar.js  vendored, pinned (just datastar)
 ```
 
 ## Assets
 
 ```templ
-<link rel="stylesheet" href={ ui.Asset("ui.css") }/>
-<script type="module" src={ ui.Asset("datastar.js") }></script>
+<head>
+	@ui.Head()
+	<link rel="stylesheet" href={ Asset("app.css") }/>
+</head>
 ```
 
 ```go
 router.Handle(ui.StaticPrefix+"*", ui.Static()) // /static/ui/
 ```
 
-`Asset(name)` is a hashed URL (`/static/ui/ui.css?v=e74f6cd70e54`) from [web.Assets](web.md#assets); files are hashed once on first use. Requests with the current hash are cached for a year, so a deploy busts caches by itself.
+`Head()` links the kit's stylesheets in load order (the `stylesheets` list in `ui.go`) and Datastar. `Asset(name)` is a hashed URL (`/static/ui/css/button.css?v=e74f6cd70e54`) from [web.Assets](web.md#assets); files are hashed once on first use. Requests with the current hash are cached for a year, so a deploy busts caches by itself.
 
 Datastar is vendored, not loaded from a CDN: bump `datastar_version` in the justfile, run `just datastar`, commit `static/datastar.js`.
 
 ## CSS
 
-`ui.css` declares the layer order, so it loads first:
+One file per concern under `static/css/`, each in a cascade layer. `tokens.css` loads first and declares the order, so later layers win and specificity never fights:
 
 ```css
-@layer ui.reset, ui.base, ui.components, app;
+@layer ui.tokens, ui.reset, ui.base, ui.components, app;
 ```
 
-The app's stylesheet (`views/static/style.css`) puts everything in layer `app`, so app rules win over the kit without specificity fights. Restyle the kit by overriding its tokens on `:root` in the app layer: `--bg`, `--surface`, `--fg`, `--muted`, `--border`, `--accent`, `--danger`, `--shadow`, `--radius`, `--space`, `--content`. Colors use `light-dark()` and follow the OS theme.
+The app's stylesheet ([views](views.md#styles)) is all in layer `app`, so app rules win over the kit.
+
+**Tokens.** Every color, space, radius, border, shadow, size, duration and z-index lives in `tokens.css`; the other files use only `var(--...)`. Two tiers:
+
+| Group     | Tokens                                                                                   |
+| --------- | ---------------------------------------------------------------------------------------- |
+| Colors    | `--color-bg`, `-surface`, `-fg`, `-muted`, `-border`, `-accent`, `-accent-fg`, `-danger`, `-danger-fg`, `-success`, `-warning` |
+| States    | `--color-accent-hover`, `-danger-hover`, `-surface-hover`, `-hover`, `-selected`, `--opacity-disabled` (derived from the colors) |
+| Overlays  | `--backdrop`, `--shadow-sm`, `--shadow-lg`                                               |
+| Space     | `--space` (base), `--space-1` ... `--space-6` (0.25, 0.5, 0.75, 1, 1.5, 3 x base)       |
+| Radius    | `--radius` (base), `--radius-sm`, `-md`, `-lg`, `--radius-round`                        |
+| Borders   | `--border-width`, `-md`, `-lg`, `--border` (the default border), `--focus-ring`, `--focus-offset` |
+| Type      | `--font-sans`, `--text` (base), `--text-sm`, `-md`, `-lg`, `-xl`, `--leading`, `--leading-tight`, `--weight-medium`, `--weight-bold`, `--underline-offset` |
+| Sizes     | `--size-content`, `--size-toast`, `--size-menu`, `--size-listbox`, `--size-check`       |
+| Motion    | `--duration-fast`, `-normal`, `-spin`, `--toast-delay`                                   |
+| Stacking  | `--z-dropdown`, `--z-toast`                                                              |
+
+Scales derive from their base, so one override shifts a whole scale (`--space: 0.875rem` makes everything denser); colors use `light-dark()` and follow the OS theme, and the state colors follow the base colors. Restyle the kit by overriding tokens on `:root` in the app layer, not by targeting its classes.
+
+A new component gets its own file (in layer `ui.components`, using only tokens) and an entry in `stylesheets`.
 
 ## Datastar helpers
 
@@ -174,11 +201,11 @@ func (h x) countries(w http.ResponseWriter, r *http.Request) {
 
 `ui.Toasts(l.Toasts)` is the container, once per page in the layout, holding the flashes a redirect left. `ui.Toast(t)` is one toast; it is `web.RendererOptions.Toast`, so handlers never render it themselves (see [web.md](web.md#toasts-and-flash)).
 
-Success and info fade out after 5s (a CSS animation; Datastar removes the toast when it ends) and hovering pauses them; warnings and errors stay. Every toast has a close button (needs JS). Errors and warnings are `role="alert"`, the rest `role="status"`. Kind colors: `--toast-color`.
+Success and info fade out after 5s (a CSS animation; Datastar removes the toast when it ends) and hovering pauses them; warnings and errors stay. Every toast has a close button (needs JS). Errors and warnings are `role="alert"`, the rest `role="status"`. Kind colors: `--color-success`, `--color-warning`, `--color-danger`, `--color-accent` (info); the delay is `--toast-delay`.
 
 ## Layout primitives
 
-CSS classes, no components: `.stack` (vertical, `--content` wide), `.cluster` (wrapping row), `.card`.
+CSS classes, no components: `.stack` (vertical, `--size-content` wide), `.cluster` (wrapping row), `.card`.
 
 ## Gallery
 
