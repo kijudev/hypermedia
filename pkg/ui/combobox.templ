@@ -24,7 +24,7 @@ type ComboboxProps struct {
 // after a pick clears the value, so an unpicked field posts "". Needs JS
 // (use a Select where it must work without).
 templ Combobox(p ComboboxProps) {
-	{{ c := combobox{id: p.ID} }}
+	{{ c := newCombobox(p.ID) }}
 	<div id={ p.ID } class="field combobox" data-signals={ c.signals(p.Text, p.value()) } { p.Attrs... }>
 		<label for={ p.ID + inputSuffix }>{ p.Label }</label>
 		<div class="combobox-control">
@@ -44,10 +44,10 @@ templ Combobox(p ComboboxProps) {
 				}
 				disabled?={ p.Disabled }
 				data-bind={ signalPath(p.ID, cbQuery) }
-				data-attr:aria-expanded={ ariaBool(c.sig(cbOpen)) }
+				data-attr:aria-expanded={ ariaBool(c.open) }
 				data-attr:aria-activedescendant={ c.activeDescendant() }
 				{ templ.Attributes{"data-on:input__debounce." + comboboxDebounce: c.onInput(p.OptionsURL)}... }
-				data-on:focus={ c.onFocus(p.OptionsURL) }
+				data-on:focus={ c.fetch(p.OptionsURL) }
 				data-on:blur={ c.onBlur() }
 				data-on:keydown={ c.onKeydown() }
 			/>
@@ -70,8 +70,8 @@ templ ComboboxOptions(id string, opts []Option) {
 // comboboxList is the listbox; loaded is false for the first render, before
 // any search ran.
 templ comboboxList(id string, opts []Option, loaded bool) {
-	{{ c := combobox{id: id} }}
-	<ul id={ id + listSuffix } role="listbox" class="combobox-list" data-show={ c.sig(cbOpen) }>
+	{{ c := newCombobox(id) }}
+	<ul id={ id + listSuffix } role="listbox" class="combobox-list" data-show={ c.open }>
 		for i, o := range opts {
 			<li
 				id={ c.optionID(i) }

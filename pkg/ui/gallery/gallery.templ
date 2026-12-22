@@ -48,22 +48,22 @@ templ galleryPage(prefix string, st states) {
 			</div>
 		}
 		@section("fields", "Fields") {
-			@ui.Input(ui.InputProps{Field: ui.Field{Name: "text", Label: "Text", Hint: "A hint under the input."}, Placeholder: "Placeholder"})
-			@ui.Input(ui.InputProps{Field: ui.Field{Name: "sample_email", Label: "Email", Required: true}, Type: "email", Autocomplete: "email"})
-			@ui.Input(ui.InputProps{Field: ui.Field{Name: "password", Label: "Password"}, Type: "password"})
-			@ui.Input(ui.InputProps{Field: ui.Field{Name: "number", Label: "Number", Value: "42"}, Type: "number"})
-			@ui.Input(ui.InputProps{Field: ui.Field{Name: "date", Label: "Date"}, Type: "date"})
-			@ui.Input(ui.InputProps{Field: ui.Field{Name: "disabled", Label: "Disabled", Value: "Can't touch this", Disabled: true}})
-			@ui.Textarea(ui.TextareaProps{Field: ui.Field{Name: "textarea", Label: "Textarea"}, Rows: 3})
-			@ui.Select(ui.SelectProps{Field: ui.Field{Name: "select", Label: "Select"}, Options: roles, Placeholder: "Pick a role"})
-			@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "checkbox", Label: "Checkbox", Hint: "Hints sit under the label."}})
-			@ui.RadioGroup(ui.RadioGroupProps{Field: ui.Field{Name: "radio", Label: "Radio group", Value: "pro"}, Options: plans})
+			@ui.Input(ui.InputProps{Name: "text", Label: "Text", Hint: "A hint under the input.", Placeholder: "Placeholder"})
+			@ui.Input(ui.InputProps{Name: "sample_email", Label: "Email", Required: true, Type: "email", Autocomplete: "email"})
+			@ui.Input(ui.InputProps{Name: "password", Label: "Password", Type: "password"})
+			@ui.Input(ui.InputProps{Name: "number", Label: "Number", Value: "42", Type: "number"})
+			@ui.Input(ui.InputProps{Name: "date", Label: "Date", Type: "date"})
+			@ui.Input(ui.InputProps{Name: "disabled", Label: "Disabled", Value: "Can't touch this", Disabled: true})
+			@ui.Textarea(ui.TextareaProps{Name: "textarea", Label: "Textarea", Rows: 3})
+			@ui.Select(ui.SelectProps{Name: "select", Label: "Select", Options: roles, Placeholder: "Pick a role"})
+			@ui.Checkbox(ui.CheckboxProps{Name: "checkbox", Label: "Checkbox", Hint: "Hints sit under the label."})
+			@ui.RadioGroup(ui.RadioGroupProps{Name: "radio", Label: "Radio group", Value: "pro", Options: plans})
 		}
 		@section("errors", "Fields with errors") {
 			<p class="hint">As rendered again after a failed post without JS.</p>
-			@ui.Input(ui.InputProps{Field: ui.Field{Name: "bad_email", Label: "Email", State: withErrors}, Type: "email"})
-			@ui.Select(ui.SelectProps{Field: ui.Field{Name: "bad_role", Label: "Role", State: withErrors}, Options: roles, Placeholder: "Pick a role"})
-			@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "bad_agree", Label: "I agree", State: withErrors}})
+			@ui.Input(ui.InputProps{Name: "bad_email", Label: "Email", State: withErrors, Type: "email"})
+			@ui.Select(ui.SelectProps{Name: "bad_role", Label: "Role", State: withErrors, Options: roles, Placeholder: "Pick a role"})
+			@ui.Checkbox(ui.CheckboxProps{Name: "bad_agree", Label: "I agree", State: withErrors})
 		}
 		@section("form", "Form") {
 			<p class="hint">
@@ -71,17 +71,20 @@ templ galleryPage(prefix string, st states) {
 				without JS, the page comes back with your values and the errors (the combobox needs JS).
 			</p>
 			@ui.Form(ui.FormProps{ID: formID, Action: prefix + formPath, State: st.form}) {
-				@ui.Input(ui.InputProps{Field: ui.Field{Name: "name", Label: "Name", State: st.form}, Autocomplete: "name"})
-				@ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", State: st.form}, Type: "email", Autocomplete: "email"})
-				@ui.Select(ui.SelectProps{Field: ui.Field{Name: "role", Label: "Role", State: st.form}, Options: roles, Placeholder: "Pick a role"})
+				@ui.Input(ui.InputProps{Name: "name", Label: "Name", State: st.form, Autocomplete: "name"})
+				@ui.Input(ui.InputProps{Name: "email", Label: "Email", State: st.form, Type: "email", Autocomplete: "email"})
+				@ui.Select(ui.SelectProps{Name: "role", Label: "Role", State: st.form, Options: roles, Placeholder: "Pick a role"})
 				@ui.Combobox(ui.ComboboxProps{
-					Field:       ui.Field{Name: "country", Label: "Country", Hint: "Type to search; you must pick one.", State: st.form},
+					Name:        "country",
+					Label:       "Country",
+					Hint:        "Type to search; you must pick one.",
+					State:       st.form,
 					ID:          countryID,
 					OptionsURL:  prefix + countriesPath,
 					Placeholder: "Search countries",
 				})
-				@ui.RadioGroup(ui.RadioGroupProps{Field: ui.Field{Name: "plan", Label: "Plan", State: st.form}, Options: plans})
-				@ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "agree", Label: "I agree to the terms", State: st.form}})
+				@ui.RadioGroup(ui.RadioGroupProps{Name: "plan", Label: "Plan", State: st.form, Options: plans})
+				@ui.Checkbox(ui.CheckboxProps{Name: "agree", Label: "I agree to the terms", State: st.form})
 				<div class="cluster">
 					@ui.Button(ui.ButtonProps{Type: "submit"}) {
 						Submit
@@ -107,7 +110,7 @@ templ galleryPage(prefix string, st states) {
 			</div>
 			@ui.Dialog(ui.DialogProps{ID: dialogID, Title: "New project", Open: st.dialog.Posted()}) {
 				@ui.Form(ui.FormProps{ID: dialogID + "Form", Action: prefix + dialogPath, State: st.dialog}) {
-					@ui.Input(ui.InputProps{Field: ui.Field{Name: "title", Label: "Title", Hint: "At least 2 characters.", State: st.dialog}})
+					@ui.Input(ui.InputProps{Name: "title", Label: "Title", Hint: "At least 2 characters.", State: st.dialog})
 					<div class="cluster actions">
 						@ui.Button(ui.ButtonProps{Variant: ui.Ghost, Attrs: ui.Closes(dialogID)}) {
 							Cancel

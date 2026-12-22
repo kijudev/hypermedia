@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"strings"
+	"github.com/a-h/templ"
 
 	"hypermedia/pkg/web"
 )
@@ -47,12 +47,29 @@ func (f Field) hintID() string {
 
 // describedBy points the control at its hint and its error slot.
 func (f Field) describedBy() string {
-	ids := []string{web.FieldErrorID(f.Name)}
-	if f.Hint != "" {
-		ids = append([]string{f.hintID()}, ids...)
+	if f.Hint == "" {
+		return web.FieldErrorID(f.Name)
 	}
 
-	return strings.Join(ids, " ")
+	return f.hintID() + " " + web.FieldErrorID(f.Name)
+}
+
+// control is the attributes every control element shares: id and name,
+// the HTML flags, its hint and error slot, and aria-invalid after a failed
+// post.
+func (f Field) control() templ.Attributes {
+	a := templ.Attributes{
+		"id":               f.Name,
+		"name":             f.Name,
+		"required":         f.Required,
+		"disabled":         f.Disabled,
+		"aria-describedby": f.describedBy(),
+	}
+	if f.errText() != "" {
+		a["aria-invalid"] = "true"
+	}
+
+	return a
 }
 
 // checked is whether a Checkbox is ticked: what was posted after a failed

@@ -16,8 +16,6 @@ type InputProps struct {
 templ Input(p InputProps) {
 	@field(p.Field) {
 		<input
-			id={ p.Name }
-			name={ p.Name }
 			type={ or(p.Type, defaultInputType) }
 			if p.Type != "password" {
 				value={ p.value() }
@@ -28,12 +26,7 @@ templ Input(p InputProps) {
 			if p.Placeholder != "" {
 				placeholder={ p.Placeholder }
 			}
-			required?={ p.Required }
-			disabled?={ p.Disabled }
-			aria-describedby={ p.describedBy() }
-			if p.errText() != "" {
-				aria-invalid="true"
-			}
+			{ p.control()... }
 			{ p.Attrs... }
 		/>
 	}
@@ -51,20 +44,13 @@ type TextareaProps struct {
 templ Textarea(p TextareaProps) {
 	@field(p.Field) {
 		<textarea
-			id={ p.Name }
-			name={ p.Name }
 			if p.Rows > 0 {
 				rows={ p.Rows }
 			}
 			if p.Placeholder != "" {
 				placeholder={ p.Placeholder }
 			}
-			required?={ p.Required }
-			disabled?={ p.Disabled }
-			aria-describedby={ p.describedBy() }
-			if p.errText() != "" {
-				aria-invalid="true"
-			}
+			{ p.control()... }
 			{ p.Attrs... }
 		>{ p.value() }</textarea>
 	}
@@ -82,14 +68,7 @@ type SelectProps struct {
 templ Select(p SelectProps) {
 	@field(p.Field) {
 		<select
-			id={ p.Name }
-			name={ p.Name }
-			required?={ p.Required }
-			disabled?={ p.Disabled }
-			aria-describedby={ p.describedBy() }
-			if p.errText() != "" {
-				aria-invalid="true"
-			}
+			{ p.control()... }
 			{ p.Attrs... }
 		>
 			if p.Placeholder != "" {
@@ -113,17 +92,10 @@ type CheckboxProps struct {
 templ Checkbox(p CheckboxProps) {
 	<div class="field check">
 		<input
-			id={ p.Name }
-			name={ p.Name }
 			type="checkbox"
 			value={ checkboxValue }
 			checked?={ p.checked() }
-			required?={ p.Required }
-			disabled?={ p.Disabled }
-			aria-describedby={ p.describedBy() }
-			if p.errText() != "" {
-				aria-invalid="true"
-			}
+			{ p.control()... }
 			{ p.Attrs... }
 		/>
 		<label for={ p.Name }>{ p.Label }</label>

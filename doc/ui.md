@@ -45,7 +45,7 @@ Datastar is vendored, not loaded from a CDN: bump `datastar_version` in the just
 @layer ui.reset, ui.base, ui.components, app;
 ```
 
-The app's stylesheet (`views/static/style.css`) puts everything in layer `app`, so app rules win over the kit without specificity fights. Restyle the kit by overriding its tokens on `:root` in the app layer: `--bg`, `--surface`, `--fg`, `--muted`, `--border`, `--accent`, `--danger`, `--radius`, `--space`, `--content`. Colors use `light-dark()` and follow the OS theme.
+The app's stylesheet (`views/static/style.css`) puts everything in layer `app`, so app rules win over the kit without specificity fights. Restyle the kit by overriding its tokens on `:root` in the app layer: `--bg`, `--surface`, `--fg`, `--muted`, `--border`, `--accent`, `--danger`, `--shadow`, `--radius`, `--space`, `--content`. Colors use `light-dark()` and follow the OS theme.
 
 ## Datastar helpers
 
@@ -67,17 +67,14 @@ Forms keep `method` and `action`, so they still work without JS.
 
 ```templ
 @ui.Form(ui.FormProps{ID: "register", Action: "/register", State: f}) {
-	@ui.Input(ui.InputProps{
-		Field: ui.Field{Name: "email", Label: "Email", Required: true, State: f},
-		Type:  "email", Autocomplete: "email",
-	})
+	@ui.Input(ui.InputProps{Name: "email", Label: "Email", Required: true, State: f, Type: "email", Autocomplete: "email"})
 	@ui.Button(ui.ButtonProps{Type: "submit"}) { Create account }
 }
 ```
 
 **Form** posts form-encoded both ways: `method`/`action` without JS, `@post` through Datastar with it. It holds its own message slot (`#form-error-<id>`): its requests name it in the `X-Form` header, so a page can hold many forms. While its request is in flight `$<id>._busy` is true (the `_` keeps it out of requests): the form is `aria-busy`, its submit buttons spin, and further submits are ignored. `ID` is required and must be a JS identifier.
 
-**Controls** each render label, control, hint and error slot, wired with `aria-describedby`. They embed `ui.Field`:
+**Controls** each render label, control, hint and error slot, wired with `aria-describedby`. They embed `ui.Field`, whose fields go straight into the props literal (`ui.InputProps{Name: "email", Type: "email"}`):
 
 | Field      | Meaning                                                                     |
 | ---------- | --------------------------------------------------------------------------- |
@@ -151,7 +148,10 @@ A text field that searches options on the server; the user must pick one. Single
 
 ```templ
 @ui.Combobox(ui.ComboboxProps{
-	Field:      ui.Field{Name: "country", Label: "Country", Value: u.Country, State: f},
+	Name:       "country",
+	Label:      "Country",
+	Value:      u.Country,
+	State:      f,
 	ID:         "country",
 	OptionsURL: "/countries",
 	Text:       countryName(u.Country), // label of the initial Value

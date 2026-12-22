@@ -89,6 +89,7 @@
 		--border: light-dark(#dcdcd8, #333333);
 		--accent: oklch(58% 0.17 255);
 		--danger: light-dark(#b00020, #ff8a80);
+		--shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
 
 		--radius: 0.5rem;
 		--space: 1rem;
@@ -328,7 +329,7 @@
 		color: var(--fg);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
-		box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+		box-shadow: var(--shadow);
 
 		@supports (position-area: block-end) {
 			inset: auto;
@@ -340,7 +341,6 @@
 
 	/* Menu: a popover of links and buttons, one per row. */
 	[popover].menu {
-		display: none;
 		min-width: 10rem;
 		padding: 0.25rem;
 
@@ -389,7 +389,7 @@
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
-		box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+		box-shadow: var(--shadow);
 
 		/* nothing loaded yet, or no JS */
 		&:empty {
@@ -436,7 +436,7 @@
 		border: 1px solid var(--border);
 		border-inline-start: 4px solid var(--toast-color, var(--accent));
 		border-radius: var(--radius);
-		box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+		box-shadow: var(--shadow);
 		animation: ui-toast-in 0.2s ease-out;
 
 		& p {

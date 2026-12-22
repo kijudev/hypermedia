@@ -72,23 +72,23 @@ func TestFieldsShowPostedStateButNeverPasswords(t *testing.T) {
 		Errors: map[string]string{"email": "Enter a valid email address."},
 	}
 
-	email := render(t, ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", Value: "old@db", State: state}}))
+	email := render(t, ui.Input(ui.InputProps{Name: "email", Label: "Email", Value: "old@db", State: state}))
 	for _, want := range []string{`value="a@b"`, `aria-invalid="true"`, "Enter a valid email address."} {
 		if !strings.Contains(email, want) {
 			t.Errorf("input lacks %s:\n%s", want, email)
 		}
 	}
 
-	if fresh := render(t, ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Value: "old@db"}})); !strings.Contains(fresh, `value="old@db"`) {
+	if fresh := render(t, ui.Input(ui.InputProps{Name: "email", Value: "old@db"})); !strings.Contains(fresh, `value="old@db"`) {
 		t.Errorf("fresh input lacks its initial value:\n%s", fresh)
 	}
 
-	if pw := render(t, ui.Input(ui.InputProps{Field: ui.Field{Name: "password", State: state}, Type: "password"})); strings.Contains(pw, "secret") {
+	if pw := render(t, ui.Input(ui.InputProps{Name: "password", State: state, Type: "password"})); strings.Contains(pw, "secret") {
 		t.Errorf("password input shows the posted password:\n%s", pw)
 	}
 
 	// A checkbox left unticked in a post stays unticked, whatever its default.
-	if box := render(t, ui.Checkbox(ui.CheckboxProps{Field: ui.Field{Name: "agree", State: state}, Checked: true})); strings.Contains(box, "checked") {
+	if box := render(t, ui.Checkbox(ui.CheckboxProps{Name: "agree", State: state, Checked: true})); strings.Contains(box, "checked") {
 		t.Errorf("checkbox ticked although not posted:\n%s", box)
 	}
 }
@@ -147,12 +147,12 @@ func TestComboboxServerContract(t *testing.T) {
 	}
 
 	// The field posts the value from a hidden input under its name.
-	field := render(t, ui.Combobox(ui.ComboboxProps{Field: ui.Field{Name: "country_id", Label: "Country", Value: "PL"}, ID: "country", Text: "Poland"}))
+	field := render(t, ui.Combobox(ui.ComboboxProps{Name: "country_id", Label: "Country", Value: "PL", ID: "country", Text: "Poland"}))
 	if !strings.Contains(field, `type="hidden" name="country_id" value="PL"`) {
 		t.Errorf("combobox lacks its hidden input:\n%s", field)
 	}
 
-	if strings.Contains(render(t, ui.Combobox(ui.ComboboxProps{Field: ui.Field{Name: "c"}, ID: "c"})), "No matches") {
+	if strings.Contains(render(t, ui.Combobox(ui.ComboboxProps{Name: "c", ID: "c"})), "No matches") {
 		t.Error("a fresh combobox says no matches before any search")
 	}
 }

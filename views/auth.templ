@@ -10,8 +10,8 @@ templ LoginPage(l LayoutData, f web.FormState) {
 		<section class="card">
 			<h1>Log in</h1>
 			@ui.Form(ui.FormProps{ID: "login", Action: "/login", State: f}) {
-				@ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", Required: true, State: f}, Type: "email", Autocomplete: "email"})
-				@ui.Input(ui.InputProps{Field: ui.Field{Name: "password", Label: "Password", Required: true, State: f}, Type: "password", Autocomplete: "current-password"})
+				@ui.Input(ui.InputProps{Name: "email", Label: "Email", Required: true, State: f, Type: "email", Autocomplete: "email"})
+				@ui.Input(ui.InputProps{Name: "password", Label: "Password", Required: true, State: f, Type: "password", Autocomplete: "current-password"})
 				@ui.Button(ui.ButtonProps{Type: "submit"}) {
 					Log in
 				}
@@ -26,11 +26,15 @@ templ RegisterPage(l LayoutData, f web.FormState) {
 		<section class="card">
 			<h1>Register</h1>
 			@ui.Form(ui.FormProps{ID: "register", Action: "/register", State: f}) {
-				@ui.Input(ui.InputProps{Field: ui.Field{Name: "email", Label: "Email", Required: true, State: f}, Type: "email", Autocomplete: "email"})
+				@ui.Input(ui.InputProps{Name: "email", Label: "Email", Required: true, State: f, Type: "email", Autocomplete: "email"})
 				@ui.Input(ui.InputProps{
-					Field: ui.Field{Name: "password", Label: "Password", Required: true, State: f,
-						Hint: "At least 8 characters. Long and unusual beats complex."},
-					Type: "password", Autocomplete: "new-password",
+					Name:         "password",
+					Label:        "Password",
+					Hint:         "At least 8 characters. Long and unusual beats complex.",
+					Required:     true,
+					State:        f,
+					Type:         "password",
+					Autocomplete: "new-password",
 				})
 				@ui.Button(ui.ButtonProps{Type: "submit"}) {
 					Create account

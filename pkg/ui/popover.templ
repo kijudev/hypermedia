@@ -11,16 +11,22 @@ type PopoverProps struct {
 // Popover is a native popover panel next to its button: it closes on a
 // click outside or Escape, no JS needed.
 templ Popover(p PopoverProps) {
-	<div id={ p.ID } popover class="popover" style={ positionAnchor(p.ID) } { p.Attrs... }>
+	@popover(p, "popover") {
 		{ children... }
-	</div>
+	}
 }
 
 // Menu is a Popover listing actions: its children are links and buttons
 // (forms with a button are fine, e.g. "Log out"), reached with Tab. No
 // role=menu: a plain list is what site actions and navigation should be.
 templ Menu(p PopoverProps) {
-	<div id={ p.ID } popover class="popover menu" style={ positionAnchor(p.ID) } { p.Attrs... }>
+	@popover(p, "popover menu") {
+		{ children... }
+	}
+}
+
+templ popover(p PopoverProps, class string) {
+	<div id={ p.ID } popover class={ class } style={ positionAnchor(p.ID) } { p.Attrs... }>
 		{ children... }
 	</div>
 }
