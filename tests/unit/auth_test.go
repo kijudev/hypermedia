@@ -23,6 +23,10 @@ const (
 
 var testMeta = auth.Meta{UserAgent: "test", IP: "127.0.0.1"}
 
+func signUp(email, password string) auth.UserCreate {
+	return auth.UserCreate{Email: email, Name: "Ada", Password: password}
+}
+
 type recorder struct {
 	mu     sync.Mutex
 	events []msg.Message
@@ -71,7 +75,7 @@ func TestAuthRegisterLoginAuthenticate(t *testing.T) {
 	ctx := t.Context()
 	svc, rec := newAuth(t, newClock(), cheap)
 
-	in, err := svc.Register(ctx, "  Ada@Example.com ", testPassword, testMeta)
+	in, err := svc.Register(ctx, signUp("  Ada@Example.com ", testPassword), testMeta)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,11 +98,11 @@ func TestAuthRegisterLoginAuthenticate(t *testing.T) {
 		t.Errorf("authenticate after register: %+v %+v %v", got, sess, err)
 	}
 
-	if _, err := svc.Register(ctx, testEmail, testPassword, testMeta); fieldCode(err, "email") != "taken" {
+	if _, err := svc.Register(ctx, signUp(testEmail, testPassword), testMeta); fieldCode(err, "email") != "taken" {
 		t.Errorf("duplicate email: %v", err)
 	}
 
-	if _, err := svc.Register(ctx, "bob@example.com", "password1", testMeta); fieldCode(err, "password") != "common" {
+	if _, err := svc.Register(ctx, signUp("bob@example.com", "password1"), testMeta); fieldCode(err, "password") != "common" {
 		t.Errorf("weak password: %v", err)
 	}
 
@@ -129,7 +133,7 @@ func TestAuthSessionExpiry(t *testing.T) {
 	c := newClock()
 	svc, _ := newAuth(t, c, cheap)
 
-	in, err := svc.Register(ctx, testEmail, testPassword, testMeta)
+	in, err := svc.Register(ctx, signUp(testEmail, testPassword), testMeta)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +175,7 @@ func TestAuthSessionsCapRevokeAndChangePassword(t *testing.T) {
 	c := newClock()
 	svc, rec := newAuth(t, c, cheap)
 
-	first, err := svc.Register(ctx, testEmail, testPassword, testMeta)
+	first, err := svc.Register(ctx, signUp(testEmail, testPassword), testMeta)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +252,7 @@ func TestAuthRehashOnLogin(t *testing.T) {
 		return auth.New(auth.Options{DB: db, Passwords: secure.NewPasswords(pw), Logger: quietLog()})
 	}
 
-	if _, err := newSvc(cheap).Register(ctx, testEmail, testPassword, testMeta); err != nil {
+	if _, err := newSvc(cheap).Register(ctx, signUp(testEmail, testPassword), testMeta); err != nil {
 		t.Fatal(err)
 	}
 

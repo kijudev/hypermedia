@@ -37,7 +37,7 @@ func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
-	in, err := h.auth.Register(r.Context(), r.FormValue(auth.FieldEmail), r.FormValue(auth.FieldPassword), auth.MetaFrom(r))
+	in, err := h.auth.Register(r.Context(), auth.UserCreateFrom(r), auth.MetaFrom(r))
 	if err != nil {
 		formError(h.rn, w, r, err, views.RegisterPage)
 

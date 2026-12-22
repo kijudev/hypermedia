@@ -4,6 +4,8 @@ import "time"
 
 const (
 	FieldEmail           = "email"
+	FieldName            = "name"
+	FieldRole            = "role"
 	FieldPassword        = "password"
 	FieldCurrentPassword = "current_password"
 	FieldNewPassword     = "new_password"
@@ -35,6 +37,7 @@ const (
 
 	// emailMaxLen is the longest email address accepted (RFC 5321 path limit).
 	emailMaxLen     = 254
+	nameMaxLen      = 100
 	userAgentMaxLen = 512
 
 	// loginFormID and registerFormID are the forms' ids and signal

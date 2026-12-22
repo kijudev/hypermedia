@@ -9,6 +9,8 @@ Cookie, current-user middleware, login, register and logout are built ([auth](..
 - Account page: change password, "my sessions" with revoke one / revoke others (guard it with `sessions.RequireUser`, [auth](../pkg/auth/README.md#http-web)).
 - Client IP behind a proxy: a trusted-proxy setting; `Meta.IP` is `RemoteAddr` for now.
 
+Users and roles are built ([auth](../pkg/auth/README.md#users-and-roles)). Next for them: a registration on/off setting (staff-only sites), an admin users page with a `UserForm`, paging for `Users`.
+
 Scope stays core: no password reset, email verification or login throttling yet.
 
 ## Views and UI kit

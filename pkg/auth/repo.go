@@ -20,23 +20,26 @@ func (r *repository) WithTx(tx sqlite.DBTX) *repository {
 	return &repository{conn: r.conn.WithTx(tx)}
 }
 
-func (r *repository) EmailTaken(ctx context.Context, email string) (bool, error) {
+// EmailTaken reports whether another user than exceptID ("" for none) has
+// email.
+func (r *repository) EmailTaken(ctx context.Context, email, exceptID string) (bool, error) {
 	var taken bool
-	err := r.conn.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE email = ?)`, email).Scan(&taken)
+	err := r.conn.Read.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM users WHERE email = ? AND id != ?)`, email, exceptID).Scan(&taken)
 
 	return taken, err
 }
 
 func (r *repository) CreateUser(ctx context.Context, u User, passwordHash string) error {
 	_, err := r.conn.Write.ExecContext(ctx, `
-		INSERT INTO users (id, email, password_hash, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?)`,
-		u.ID, u.Email, passwordHash, u.CreatedAt.Unix(), u.UpdatedAt.Unix())
+		INSERT INTO users (id, email, name, role, password_hash, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		u.ID, u.Email, u.Name, u.Role, passwordHash, u.CreatedAt.Unix(), u.UpdatedAt.Unix())
 
 	return err
 }
 
-const userColumns = `id, email, password_hash, created_at, updated_at`
+const userColumns = `id, email, name, role, password_hash, created_at, updated_at`
 
 func (r *repository) UserByEmail(ctx context.Context, email string) (User, string, error) {
 	return scanUser(r.conn.Read.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE email = ?`, email))
@@ -44,6 +47,54 @@ func (r *repository) UserByEmail(ctx context.Context, email string) (User, strin
 
 func (r *repository) UserByID(ctx context.Context, id string) (User, string, error) {
 	return scanUser(r.conn.Read.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = ?`, id))
+}
+
+func (r *repository) Users(ctx context.Context) ([]User, error) {
+	rows, err := r.conn.Read.QueryContext(ctx, `SELECT `+userColumns+` FROM users ORDER BY created_at, rowid`)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	var out []User
+	for rows.Next() {
+		u, _, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+
+		out = append(out, u)
+	}
+
+	return out, rows.Err()
+}
+
+func (r *repository) UpdateProfile(ctx context.Context, u User) error {
+	_, err := r.conn.Write.ExecContext(ctx,
+		`UPDATE users SET email = ?, name = ?, updated_at = ? WHERE id = ?`, u.Email, u.Name, u.UpdatedAt.Unix(), u.ID)
+
+	return err
+}
+
+func (r *repository) SetRole(ctx context.Context, id string, role Role, now time.Time) error {
+	_, err := r.conn.Write.ExecContext(ctx,
+		`UPDATE users SET role = ?, updated_at = ? WHERE id = ?`, role, now.Unix(), id)
+
+	return err
+}
+
+func (r *repository) DeleteUser(ctx context.Context, id string) error {
+	_, err := r.conn.Write.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+
+	return err
+}
+
+func (r *repository) CountRole(ctx context.Context, role Role) (int, error) {
+	var n int
+	err := r.conn.Read.QueryRowContext(ctx, `SELECT count(*) FROM users WHERE role = ?`, role).Scan(&n)
+
+	return n, err
 }
 
 func (r *repository) UpdatePassword(ctx context.Context, userID, passwordHash string, now time.Time) error {
@@ -158,14 +209,14 @@ func (r *repository) DeleteExpiredSessions(ctx context.Context, now, idleCutoff 
 	return res.RowsAffected()
 }
 
-func scanUser(row *sql.Row) (User, string, error) {
+func scanUser(row scanner) (User, string, error) {
 	var (
 		u                User
 		hash             string
 		created, updated int64
 	)
 
-	err := row.Scan(&u.ID, &u.Email, &hash, &created, &updated)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &hash, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, "", errNotFound
 	}

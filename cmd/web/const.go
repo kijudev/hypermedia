@@ -4,6 +4,8 @@ import "time"
 
 const dotenvFile = ".env"
 
+const defaultAdminName = "Admin"
+
 const (
 	defaultServerAddr = ":8080"
 	defaultDBPath     = "app.db"

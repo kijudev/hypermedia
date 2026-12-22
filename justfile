@@ -11,6 +11,10 @@ gen:
 run: gen
     go run ./cmd/web
 
+# create the first admin, or promote a user: just create-admin you@example.com "Your Name"
+create-admin email name="Admin": gen
+    go run ./cmd/web create-admin {{email}} "{{name}}"
+
 # live reload templ + go
 dev:
     go tool templ generate --watch --proxy="http://localhost:8080" --cmd="go run ./cmd/web"

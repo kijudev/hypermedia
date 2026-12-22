@@ -1,14 +1,16 @@
 # auth
 
-`pkg/auth` is email and password login with server-side sessions, as one feature module: models, `Service`, its (unexported) SQLite repository, migrations, the HTTP glue (`Web`: cookie and middleware) and the forms. Passwords use [secure](../secure/README.md) (Argon2id and the policy).
+`pkg/auth` is users, roles and email and password login with server-side sessions, as one feature module: models, `Service`, its (unexported) SQLite repository, migrations, the HTTP glue (`Web`: cookie and middleware) and the forms. Passwords use [secure](../secure/README.md) (Argon2id and the policy).
 
 ```
 pkg/auth/
-  model.go      User, Session, SignedIn, Meta
-  const.go      Field* names, CookieName, Default*
-  errors.go     the errors users see, errNotFound
-  msg.go        UserRegistered, PasswordChanged, SweepSessions
-  service.go    Options, New, Service; Hasher, Publisher
+  model.go             Role, Permission and the rules table; User, UserPublic, UserCreate, UserUpdate; Session, SignedIn, Meta
+  const.go             Field* names, CookieName, Default*
+  errors.go            the errors users see, errNotFound
+  msg.go               UserRegistered, PasswordChanged, SweepSessions
+  service.go           Options, New, Service; Hasher, Publisher
+  service_users.go     Register, CreateUser, CreateAdmin, User, Users, UpdateUser, SetRole, DeleteUser
+  service_sessions.go  Login, Authenticate, Logout, ChangePassword, Sessions, Revoke*, SweepSessions
   repo.go       the repository (SQL)
   migrate.go    Migrations; migrations/*.sql
   http.go       WebOptions, NewWeb, Web; cookie and context helpers
@@ -44,11 +46,48 @@ jobs.Every(q, time.Hour, auth.SweepSessions{})
 | `MaxSessions` | 20      | per user; a new login ends the least recently seen beyond it     |
 | `Clock`       | system  | time source; a fake one in tests                                 |
 
-## Service
+## Users and roles
+
+```go
+type User struct{ ID, Email, Name string; Role Role; CreatedAt, UpdatedAt time.Time } // the full record
+type UserPublic struct{ ID, Name string; Role Role }                                     // u.Public(): safe for anyone, no email
+type UserCreate struct{ Email, Name, Password string; Role Role }                        // input of Register and CreateUser
+type UserUpdate struct{ Email, Name string }                                             // full replace of the profile
+```
+
+The password hash never leaves the repository, so no model carries it.
+
+**Roles are static:** `RoleUser`, `RoleEditor`, `RoleAdmin`, one per user (`role` column with a `CHECK` listing the same values). What a role may do is one table in `model.go`:
+
+| Role     | `PermEditContent` | `PermManageUsers` |
+| -------- | :---------------: | :---------------: |
+| `user`   |                   |                   |
+| `editor` | yes               |                   |
+| `admin`  | yes               | yes               |
+
+Ask with `u.Can(auth.PermManageUsers)` (or `role.Can`), never by comparing roles, so a rule changes in one place. A module needing a new permission adds a `Perm*` constant and its row entries. A new role needs the table, `Roles()` and a migration changing the `CHECK`.
+
+**Rules live in the service**, which takes the acting user (`by`), so a handler can't skip them:
+
+| Method                              | Rule                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `Register(ctx, in, meta)`           | public sign-up; always `RoleUser` (a posted role is ignored); logs in -> `SignedIn`; publishes `UserRegistered` |
+| `CreateUser(ctx, by, in)`           | `PermManageUsers`                                                    |
+| `CreateAdmin(ctx, email, name)`     | no actor: the CLI bootstrap; promotes an existing user, or creates one with a generated password it returns |
+| `User(ctx, id)`                     | none (lookups, bylines); unknown is `NotFound`                       |
+| `Users(ctx, by)`                    | `PermManageUsers`; oldest first                                      |
+| `UpdateUser(ctx, by, id, in)`       | the user themself or `PermManageUsers`; email stays unique           |
+| `SetRole(ctx, by, id, role)`        | `PermManageUsers`; never your own role; never demotes the last admin |
+| `DeleteUser(ctx, by, id)`           | the user themself or `PermManageUsers`; never the last admin; their sessions go too |
+
+Handlers read inputs with `auth.UserCreateFrom(r)` and `auth.UserUpdateFrom(r)` (the `Field*` names) and guard pages with `sessions.RequirePermission(p)`.
+
+**First admin:** `just create-admin you@example.com "Your Name"` (`go run ./cmd/web create-admin <email> [name]`). It prints a generated password once; run it again for an existing user to promote them.
+
+## Sessions API
 
 | Method                                        | Does                                                                              |
 | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `Register(ctx, email, pw, meta)`              | validates, creates the user, logs in -> `SignedIn`; publishes `UserRegistered` |
 | `Login(ctx, email, pw, meta)`                 | -> `SignedIn`; replaces a hash made with outdated Argon2 parameters               |
 | `Authenticate(ctx, token)`                    | -> `(User, Session)` for a valid token; deletes an expired session                |
 | `Logout(ctx, token)`                          | ends that session; unknown tokens are fine                                        |
@@ -68,14 +107,18 @@ All are [apperr](../apperr/README.md):
 
 | Situation                           | Error                                                              |
 | ----------------------------------- | ------------------------------------------------------------------ |
-| bad input                           | `Invalid` with field codes (`email`, `password`, ...); password codes from `secure.CheckPassword` |
+| bad input                           | `Invalid` with field codes (`email`, `name`, `password`, `role`, ...); password codes from `secure.CheckPassword` |
 | email already registered            | `Invalid`, field `email` code `taken`                              |
 | unknown email or wrong password     | `Unauthorized` "Invalid email or password." (the same for both)   |
 | no, unknown or expired session      | `Unauthorized` "Please log in."                                    |
 | wrong current password              | `Invalid`, field `current_password` code `incorrect`               |
 | session to revoke not found         | `NotFound`                                                         |
+| user not found                      | `NotFound` "User not found."                                       |
+| missing permission                  | `Forbidden`                                                        |
+| changing your own role              | `Forbidden`                                                        |
+| removing or demoting the last admin | `Conflict`                                                         |
 
-Field names: `email`, `password` (register, login), `current_password`, `new_password` (change password).
+Field names are the `Field*` constants: `email`, `name`, `password`, `role`, `current_password`, `new_password`.
 
 ## Sessions
 
@@ -102,7 +145,7 @@ Published after the change is committed. If publishing fails (the bus is shuttin
 
 ## Tables
 
-`users`: `id` (`usr_...`), `email` (unique), `password_hash` (PHC string), `created_at`, `updated_at`.
+`users`: `id` (`usr_...`), `email` (unique), `name`, `role` (`CHECK` against the roles), `password_hash` (PHC string), `created_at`, `updated_at`.
 
 `sessions`: `id` (`ses_...`), `token_hash` (unique), `user_id` (cascade on user delete), `created_at`, `last_seen_at`, `expires_at`, `user_agent`, `ip`. Times are Unix seconds.
 
@@ -126,6 +169,8 @@ auth.SetCookie(w, in)
 | `sessions.Load`               | authenticates the cookie, puts user and session in the context; a dead cookie is cleared and the request goes on anonymous; other errors go to `rn.Error` |
 | `sessions.RequireUser`        | anonymous requests are redirected to `LoginPath` (`/login`); needs `Load` before it       |
 | `sessions.RequireGuest`       | logged-in users are redirected to `HomePath` (`/`); for the login and register pages      |
+| `sessions.RequirePermission(p)` | anonymous requests go to `LoginPath`, users without `p` get a 403; the service checks again |
+| `UserCreateFrom(r)`, `UserUpdateFrom(r)` | the inputs from a posted form, by the `Field*` names                          |
 | `CurrentUser(ctx)`            | `(auth.User, ok)`, in handlers and templates                                              |
 | `CurrentSession(ctx)`         | `(auth.Session, ok)`, e.g. for `ChangePassword` or marking the current session            |
 | `SetCookie(w, in)`, `ClearCookie(w)`, `Token(r)` | the session cookie                                                     |
@@ -140,7 +185,7 @@ auth.SetCookie(w, in)
 
 ```templ
 @auth.LoginForm(auth.FormProps{Action: "/login", State: f})
-@auth.RegisterForm(auth.FormProps{Action: "/register", State: f})
+@auth.RegisterForm(auth.FormProps{Action: "/register", State: f}) // name, email, password
 ```
 
 Field names are the `Field*` constants (`FieldEmail`, `FieldPassword`, `FieldCurrentPassword`, `FieldNewPassword`): the forms post them, handlers read them and validation errors name them, so the three can't drift apart. Forms use only kit components, no CSS of their own.

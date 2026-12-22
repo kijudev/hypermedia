@@ -8,6 +8,7 @@ cmd/web/       the app, one flat package main:
   app.go       wiring: database, migrations, events, jobs; modules plug in at the bottom
   routes.go    chi routes: middleware, renderer, sessions, handlers
   auth.go      login, register, logout handlers
+  cli.go       commands: create-admin
   views.go     glue to views: layoutData(r), page(rn, view), errorPage
   config.go    settings, grouped by area
   const.go     defaults and limits
@@ -70,6 +71,7 @@ Module files, each only when needed:
 | ------------ | ---------------------------------------------------------------- |
 | `just gen`   | generate Go from `.templ` files                                  |
 | `just run`   | generate, then run `cmd/web`                                     |
+| `just create-admin email [name]` | create the first admin (prints a generated password) or promote a user |
 | `just test`  | generate, then run the tests in `tests/`                         |
 | `just dev`   | live reload: regenerate, restart and refresh the browser on save |
 | `just build` | build `bin/web`                                                  |

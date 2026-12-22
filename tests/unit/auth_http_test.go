@@ -13,7 +13,7 @@ func TestAuthWebSessions(t *testing.T) {
 	svc, _ := newAuth(t, newClock(), cheap)
 	sessions := auth.NewWeb(auth.WebOptions{Service: svc, Renderer: newRenderer()})
 
-	in, err := svc.Register(ctx, testEmail, testPassword, testMeta)
+	in, err := svc.Register(ctx, signUp(testEmail, testPassword), testMeta)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,5 +70,23 @@ func TestAuthWebSessions(t *testing.T) {
 	seen = ""
 	if serve(sessions.Load(sessions.RequireUser(page)), in.Token); seen != testEmail {
 		t.Error("RequireUser should let a logged-in user through")
+	}
+
+	manage := sessions.RequirePermission(auth.PermManageUsers)
+	if rec := serve(sessions.Load(manage(page)), ""); rec.Header().Get("Location") != auth.DefaultLoginPath {
+		t.Errorf("RequirePermission, anonymous: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	if rec := serve(sessions.Load(manage(page)), in.Token); rec.Code != http.StatusForbidden {
+		t.Errorf("RequirePermission, a plain user: %d", rec.Code)
+	}
+
+	if _, _, err := svc.CreateAdmin(ctx, testEmail, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	seen = ""
+	if serve(sessions.Load(manage(page)), in.Token); seen != testEmail {
+		t.Error("RequirePermission should let an admin through")
 	}
 }

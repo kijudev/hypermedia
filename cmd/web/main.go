@@ -11,24 +11,22 @@ import (
 )
 
 func main() {
-	if err := start(); err != nil {
+	main := start
+	if len(os.Args) > 1 {
+		main = func() error { return command(os.Args[1], os.Args[2:]) }
+	}
+
+	if err := main(); err != nil {
 		slog.Error("exit", logging.Err(err))
 		os.Exit(1)
 	}
 }
 
 func start() error {
-	cfg, err := loadConfig()
+	cfg, logger, err := setup()
 	if err != nil {
 		return err
 	}
-
-	logger := logging.NewLogger(logging.Options{
-		Levels: cfg.Log.Levels,
-		Format: cfg.Log.Format,
-		Source: cfg.Log.Source,
-	})
-	slog.SetDefault(logger)
 
 	ctx, fail := context.WithCancelCause(context.Background())
 	defer fail(nil)
@@ -60,4 +58,20 @@ func start() error {
 		a.Jobs,
 		server,
 	)
+}
+
+func setup() (Config, *slog.Logger, error) {
+	cfg, err := loadConfig()
+	if err != nil {
+		return Config{}, nil, err
+	}
+
+	logger := logging.NewLogger(logging.Options{
+		Levels: cfg.Log.Levels,
+		Format: cfg.Log.Format,
+		Source: cfg.Log.Source,
+	})
+	slog.SetDefault(logger)
+
+	return cfg, logger, nil
 }

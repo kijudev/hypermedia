@@ -102,6 +102,45 @@ func (s *Web) RequireGuest(next http.Handler) http.Handler {
 	})
 }
 
+// RequirePermission sends anonymous requests to LoginPath and answers
+// users without p with a 403. It needs Load before it. Service methods
+// check permissions again; this is for pages and redirects.
+func (s *Web) RequirePermission(p Permission) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			u, ok := CurrentUser(r.Context())
+			if !ok {
+				s.rn.Redirect(w, r, s.opts.LoginPath)
+
+				return
+			}
+
+			if !u.Can(p) {
+				s.rn.Error(w, r, errForbidden)
+
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// UserCreateFrom reads a posted user form. A posted role is safe: Register
+// ignores it, CreateUser checks who is acting.
+func UserCreateFrom(r *http.Request) UserCreate {
+	return UserCreate{
+		Email:    r.FormValue(FieldEmail),
+		Name:     r.FormValue(FieldName),
+		Password: r.FormValue(FieldPassword),
+		Role:     Role(r.FormValue(FieldRole)),
+	}
+}
+
+func UserUpdateFrom(r *http.Request) UserUpdate {
+	return UserUpdate{Email: r.FormValue(FieldEmail), Name: r.FormValue(FieldName)}
+}
+
 type currentKey struct{}
 
 type current struct {

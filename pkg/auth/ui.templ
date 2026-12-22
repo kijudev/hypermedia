@@ -22,6 +22,7 @@ templ LoginForm(p FormProps) {
 
 templ RegisterForm(p FormProps) {
 	@ui.Form(ui.FormProps{ID: registerFormID, Action: p.Action, State: p.State}) {
+		@ui.Input(ui.InputProps{Name: FieldName, Label: "Name", Required: true, State: p.State, Autocomplete: "name"})
 		@ui.Input(ui.InputProps{Name: FieldEmail, Label: "Email", Required: true, State: p.State, Type: "email", Autocomplete: "email"})
 		@ui.Input(ui.InputProps{
 			Name:         FieldPassword,
