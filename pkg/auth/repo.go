@@ -76,7 +76,6 @@ func (r *repository) SessionByTokenHash(ctx context.Context, tokenHash []byte) (
 	return s, err
 }
 
-// UserSessions lists a user's sessions, most recently seen first.
 func (r *repository) UserSessions(ctx context.Context, userID string) ([]Session, error) {
 	rows, err := r.conn.Read.QueryContext(ctx, `
 		SELECT `+sessionColumns+` FROM sessions
@@ -138,7 +137,6 @@ func (r *repository) DeleteUserSessions(ctx context.Context, userID, exceptID st
 	return err
 }
 
-// TrimSessions keeps a user's keep most recently seen sessions.
 func (r *repository) TrimSessions(ctx context.Context, userID string, keep int) error {
 	// rowid breaks ties within the same second in favour of the newest.
 	_, err := r.conn.Write.ExecContext(ctx, `
@@ -150,8 +148,6 @@ func (r *repository) TrimSessions(ctx context.Context, userID string, keep int) 
 	return err
 }
 
-// DeleteExpiredSessions deletes sessions past expires_at or last seen
-// before idleCutoff.
 func (r *repository) DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) (int64, error) {
 	res, err := r.conn.Write.ExecContext(ctx,
 		`DELETE FROM sessions WHERE expires_at <= ? OR last_seen_at <= ?`, now.Unix(), idleCutoff.Unix())
@@ -183,7 +179,6 @@ func scanUser(row *sql.Row) (User, string, error) {
 	return u, hash, nil
 }
 
-// scanner is *sql.Row or *sql.Rows.
 type scanner interface {
 	Scan(dest ...any) error
 }

@@ -2,7 +2,6 @@ package jobs
 
 import "time"
 
-// Defaults for Options; exported so app config can use the same values.
 const (
 	DefaultWorkers      = 4
 	DefaultPollInterval = time.Second
@@ -13,14 +12,11 @@ const (
 )
 
 const (
-	// idPrefix is the secure.ID prefix of job IDs.
 	idPrefix = "job"
 
 	// everyKeyPrefix makes the unique key that keeps one run of a recurring
 	// job waiting: "every:" + kind.
-	everyKeyPrefix = "every:"
-
-	// cleanupInterval is how often the built-in cleanup job runs.
+	everyKeyPrefix  = "every:"
 	cleanupInterval = time.Hour
 
 	// backoffBase is the first retry delay; each retry doubles it up to
@@ -46,7 +42,3 @@ const (
 	statusDone    = "'done'"
 	statusFailed  = "'failed'"
 )
-
-// errWorkerLost is recorded for a job whose worker died on its last allowed
-// attempt, e.g. because the job crashed the process.
-const errWorkerLost = "worker lost on last attempt (crashed or killed mid-run)"

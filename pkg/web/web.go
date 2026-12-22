@@ -1,20 +1,3 @@
-// Package web is the HTTP layer that knows nothing about the app:
-// middleware (request IDs, access logs, panic recovery, security headers,
-// body limits), the error-to-HTTP mapping, a Renderer for pages, Datastar
-// patches, redirects and errors, and the HTTP Server. Middleware are plain
-// func(http.Handler) http.Handler, so they fit chi's r.Use and net/http
-// alike.
-//
-//	rn := web.NewRenderer(web.RendererOptions{ErrorPage: errorPage})
-//
-//	r.Use(
-//		web.RequestID,
-//		web.AccessLog(log),
-//		web.Recover(log, rn.Error),
-//		http.NewCrossOriginProtection().Handler,
-//		web.SecureHeaders,
-//		web.MaxBody(web.DefaultMaxBody),
-//	)
 package web
 
 import (
@@ -48,15 +31,12 @@ func RequestID(next http.Handler) http.Handler {
 	})
 }
 
-// RequestIDFrom returns the ID RequestID gave this request, or "".
 func RequestIDFrom(ctx context.Context) string {
 	id, _ := ctx.Value(requestIDKey{}).(string)
 
 	return id
 }
 
-// AccessLog logs one line per finished request: method, path, status, bytes
-// and duration. Server errors (5xx) are logged at ERROR, the rest at INFO.
 func AccessLog(log *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -120,8 +100,6 @@ func Recover(log *slog.Logger, render func(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// SecureHeaders sets headers every response should have: no MIME sniffing,
-// no referrer to other sites, and no framing by other pages (clickjacking).
 func SecureHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

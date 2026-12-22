@@ -24,7 +24,6 @@ var statuses = map[apperr.Kind]int{
 	apperr.KindRateLimited:  http.StatusTooManyRequests,
 }
 
-// fallbackMessages are shown when an error has no Message of its own.
 var fallbackMessages = map[apperr.Kind]string{
 	apperr.KindInternal:     "Something went wrong. Please try again.",
 	apperr.KindInvalid:      "Please check your input.",
@@ -36,7 +35,6 @@ var fallbackMessages = map[apperr.Kind]string{
 	apperr.KindRateLimited:  "Too many requests. Please wait a moment.",
 }
 
-// Status is the HTTP status for err; errors that aren't *apperr.Error are 500.
 func Status(err error) int {
 	if s, ok := statuses[apperr.KindOf(err)]; ok {
 		return s
@@ -55,7 +53,6 @@ func Message(err error) string {
 	return fallbackMessages[apperr.KindOf(err)]
 }
 
-// Fields are err's field errors, if any.
 func Fields(err error) []apperr.FieldError {
 	if e, ok := apperr.As(err); ok {
 		return e.Fields
@@ -71,15 +68,12 @@ func IsDatastar(r *http.Request) bool {
 	return r.Header.Get("Datastar-Request") == "true"
 }
 
-// jsonError is the JSON form of an error response.
 type jsonError struct {
 	Kind    string              `json:"kind"`
 	Message string              `json:"message"`
 	Fields  []apperr.FieldError `json:"fields,omitempty"`
 }
 
-// WriteJSONError writes err as {"kind", "message", "fields"} with its status.
-// Fields are codes and params; the client picks the wording.
 func WriteJSONError(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(Status(err))

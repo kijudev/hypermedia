@@ -2,7 +2,6 @@ package jobs
 
 import "context"
 
-// cleanup is the built-in recurring job that deletes old history.
 type cleanup struct{}
 
 func (cleanup) Kind() string { return "jobs.cleanup" }

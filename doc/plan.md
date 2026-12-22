@@ -4,9 +4,9 @@ What is decided but not built yet. When a part is built, move its details to its
 
 ## Auth web layer
 
-Cookie, current-user middleware, login, register and logout are built ([auth.md](auth.md#in-the-app)). Still to do:
+Cookie, current-user middleware, login, register and logout are built ([auth](../pkg/auth/README.md#in-the-app)). Still to do:
 
-- Account page: change password, "my sessions" with revoke one / revoke others (guard it with `sessions.RequireUser`, [auth.md](auth.md#http-pkgauthauthweb)).
+- Account page: change password, "my sessions" with revoke one / revoke others (guard it with `sessions.RequireUser`, [auth](../pkg/auth/README.md#http-web)).
 - Client IP behind a proxy: a trusted-proxy setting; `Meta.IP` is `RemoteAddr` for now.
 
 Scope stays core: no password reset, email verification or login throttling yet.
@@ -31,7 +31,7 @@ cmd/web/            handlers + routes only; no .templ files
 
 v1 components still to build: Card, Alert, Table, Tabs, Empty state.
 
-Suggested order: (1) ~~`views/` move + `LayoutData`~~ done ([views.md](views.md)), (2) ~~`pkg/ui` skeleton: assets, ui.css split, vendored Datastar, slots, ds helpers~~ done ([ui.md](ui.md)), (3) ~~form basics + gallery~~ done ([ui.md](ui.md#forms)), (4) ~~dialog/popover~~ done ([ui.md](ui.md#dialogs)), (5) ~~combobox~~ done ([ui.md](ui.md#combobox)), (6) ~~toasts + flash cookie~~ done ([ui.md](ui.md#toasts), [web.md](web.md#toasts-and-flash)), (7) remaining feedback/layout pieces. Each step gets `doc/ui.md` / `doc/views.md` updates.
+Suggested order: (1) ~~`views/` move + `LayoutData`~~ done ([views](../pkg/views/README.md)), (2) ~~`pkg/ui` skeleton: assets, ui.css split, vendored Datastar, slots, ds helpers~~ done ([ui](../pkg/ui/README.md)), (3) ~~form basics + gallery~~ done ([ui](../pkg/ui/README.md#forms)), (4) ~~dialog/popover~~ done ([ui](../pkg/ui/README.md#dialogs)), (5) ~~combobox~~ done ([ui](../pkg/ui/README.md#combobox)), (6) ~~toasts + flash cookie~~ done ([ui](../pkg/ui/README.md#toasts), [web](../pkg/web/README.md#toasts-and-flash)), (7) remaining feedback/layout pieces. Each step gets `pkg/ui/README.md` / `pkg/views/README.md` updates.
 
 ## Build order
 
@@ -40,14 +40,14 @@ Suggested order: (1) ~~`views/` move + `LayoutData`~~ done ([views.md](views.md)
 3. ~~Logging, `pkg/run`; `cmd/web` gets graceful shutdown~~ done
 4. ~~`pkg/events`~~ done
 5. ~~`pkg/jobs` (with cleanup job)~~ done
-6. ~~`pkg/mail` (console)~~ done ([mail.md](mail.md))
-7. ~~Passwords, in `pkg/secure`~~ done ([secure.md](secure.md))
-8. ~~`pkg/auth`: migrations, repository, service; session sweep as a recurring job~~ done ([auth.md](auth.md))
+6. ~~`pkg/mail` (console)~~ done ([mail](../pkg/mail/README.md))
+7. ~~Passwords, in `pkg/secure`~~ done ([secure](../pkg/secure/README.md))
+8. ~~`pkg/auth`: migrations, repository, service; session sweep as a recurring job~~ done ([auth](../pkg/auth/README.md))
 9. Auth web layer: ~~session cookie, current-user middleware, login/register~~ done; account page next
 
 ## Later
 
-- Web layer: cookies (middleware, CSRF, request IDs and error rendering are done: [web.md](web.md))
+- Web layer: cookies (middleware, CSRF, request IDs and error rendering are done: [web](../pkg/web/README.md))
 - Live updates: events -> Datastar SSE
 - Login throttling (rate limiter), password reset, email verification
 - Health endpoint, SQLite backups (`VACUUM INTO` as a recurring job)

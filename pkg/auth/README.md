@@ -1,6 +1,21 @@
 # auth
 
-`pkg/auth` is email and password login with server-side sessions: types, `Service`, its (unexported) SQLite repository and migrations in one package. Passwords use [secure](secure.md) (Argon2id and the policy).
+`pkg/auth` is email and password login with server-side sessions, as one feature module: models, `Service`, its (unexported) SQLite repository, migrations, the HTTP glue (`Web`: cookie and middleware) and the forms. Passwords use [secure](../secure/README.md) (Argon2id and the policy).
+
+```
+pkg/auth/
+  model.go      User, Session, SignedIn, Meta
+  const.go      Field* names, CookieName, Default*
+  errors.go     the errors users see, errNotFound
+  msg.go        UserRegistered, PasswordChanged, SweepSessions
+  service.go    Options, New, Service; Hasher, Publisher
+  repo.go       the repository (SQL)
+  migrate.go    Migrations; migrations/*.sql
+  http.go       WebOptions, NewWeb, Web; cookie and context helpers
+  ui.templ      LoginForm, RegisterForm
+```
+
+The file roles are the convention for every feature module ([layout](../../doc/layout.md#file-roles)).
 
 ## Setup
 
@@ -49,7 +64,7 @@ jobs.Every(q, time.Hour, auth.SweepSessions{})
 
 ## Errors
 
-All are [apperr](apperr.md):
+All are [apperr](../apperr/README.md):
 
 | Situation                           | Error                                                              |
 | ----------------------------------- | ------------------------------------------------------------------ |
@@ -91,19 +106,19 @@ Published after the change is committed. If publishing fails (the bus is shuttin
 
 `sessions`: `id` (`ses_...`), `token_hash` (unique), `user_id` (cascade on user delete), `created_at`, `last_seen_at`, `expires_at`, `user_agent`, `ip`. Times are Unix seconds.
 
-## HTTP: `pkg/auth/authweb`
+## HTTP: `Web`
 
-A subpackage, so `auth` stays free of `net/http` and [web](web.md) stays free of `auth`.
+`http.go`; the service itself stays free of `net/http` (the role test checks it), and [web](../web/README.md) never imports `auth`.
 
 ```go
-sessions := authweb.New(authweb.Options{Auth: svc, Renderer: rn})
+sessions := auth.NewWeb(auth.WebOptions{Service: svc, Renderer: rn})
 
 router.Use(sessions.Load)                         // current user, if any
 router.With(sessions.RequireUser).Get("/account", ...)  // else redirect to LoginPath
 router.With(sessions.RequireGuest).Get("/login", ...)   // else redirect to HomePath
 
-in, err := svc.Login(ctx, email, password, authweb.MetaFrom(r))
-authweb.SetCookie(w, in)
+in, err := svc.Login(ctx, r.FormValue(auth.FieldEmail), r.FormValue(auth.FieldPassword), auth.MetaFrom(r))
+auth.SetCookie(w, in)
 ```
 
 | Name                          | Does                                                                                      |
@@ -119,6 +134,17 @@ authweb.SetCookie(w, in)
 - **Cookie:** `__Host-session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, expires with its session (`MaxAge` = `ExpiresAt - CreatedAt`, so the client clock doesn't matter). The `__Host-` prefix stops subdomains from setting it. Browsers treat `http://localhost` as secure, so dev works without TLS.
 - **Where `Load` runs:** in `cmd/web`, on page routes and the 404 handler, not on `/static/*` (no database lookups for assets).
 
+## Forms
+
+`ui.templ` has the forms as fragments, built from [ui](../ui/README.md); the app's pages wrap them (layout, heading, links), since only the app knows its shell:
+
+```templ
+@auth.LoginForm(auth.FormProps{Action: "/login", State: f})
+@auth.RegisterForm(auth.FormProps{Action: "/register", State: f})
+```
+
+Field names are the `Field*` constants (`FieldEmail`, `FieldPassword`, `FieldCurrentPassword`, `FieldNewPassword`): the forms post them, handlers read them and validation errors name them, so the three can't drift apart. Forms use only kit components, no CSS of their own.
+
 ## In the app
 
-`cmd/web/auth.go` has `GET`/`POST /login`, `GET`/`POST /register` and `POST /logout`; `auth.templ` the pages, `components.templ` the `field` component (label, input, error slot). Forms post with Datastar (`data-on:submit="@post('/login', {contentType: 'form'})"`) and still work as plain HTML forms without JavaScript. Errors land in the error slots ([web.md](web.md#errors)); success sets the cookie and redirects home.
+`cmd/web/auth.go` has `GET`/`POST /login`, `GET`/`POST /register` and `POST /logout`; `pkg/views/auth.templ` has the pages around the forms. Forms post with Datastar and still work as plain HTML forms without JavaScript. Errors land in the error slots ([web](../web/README.md#errors)); success sets the cookie and redirects home.

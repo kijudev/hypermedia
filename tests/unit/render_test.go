@@ -18,7 +18,6 @@ import (
 	"hypermedia/pkg/web"
 )
 
-// testErrorPage renders "<status>: <message>" as the HTML error page.
 func testErrorPage(_ *http.Request, status int, message, _ string) templ.Component {
 	return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
 		_, err := fmt.Fprintf(w, "%d: %s", status, message)
@@ -27,7 +26,6 @@ func testErrorPage(_ *http.Request, status int, message, _ string) templ.Compone
 	})
 }
 
-// testToast renders "toast:<kind>:<text>".
 func testToast(t web.Toast) templ.Component {
 	return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
 		_, err := fmt.Fprintf(w, "<div>toast:%s:%s</div>", t.Kind, t.Text)
@@ -36,7 +34,6 @@ func testToast(t web.Toast) templ.Component {
 	})
 }
 
-// testSecret is a secret key long enough for secure.NewSigner.
 var testSecret = []byte(strings.Repeat("k", secure.SecretMinLen))
 
 func newRenderer() *web.Renderer {
@@ -260,8 +257,6 @@ func TestRendererErrorOutsideAFormIsAToast(t *testing.T) {
 	}
 }
 
-// flashed redirects with toasts, then loads the next page through
-// LoadFlash with the cookies the redirect set, returning what it found.
 func flashed(t *testing.T, rn *web.Renderer, tamper func(*http.Cookie), next *http.Request, toasts ...web.Toast) []web.Toast {
 	t.Helper()
 

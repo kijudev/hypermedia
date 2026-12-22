@@ -1,4 +1,3 @@
-/* Dialog: a native modal; the header holds the title and close button. */
 @layer ui.components {
 	dialog.dialog {
 		width: min(100% - 2 * var(--space-4), var(--size-content));

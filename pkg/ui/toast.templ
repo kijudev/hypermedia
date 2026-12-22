@@ -2,9 +2,6 @@ package ui
 
 import "hypermedia/pkg/web"
 
-// Toasts is the page's toast container, holding the toasts it starts with
-// (the flashes of a redirect); web.Renderer appends more. One per page, in
-// the layout.
 templ Toasts(toasts []web.Toast) {
 	<div id={ web.ToastsID } class="toasts">
 		for _, t := range toasts {
@@ -13,10 +10,8 @@ templ Toasts(toasts []web.Toast) {
 	</div>
 }
 
-// Toast is one message: success and info hide after a while (hovering
-// pauses them), warnings and errors stay. Errors are announced at once
-// (role=alert), the rest politely (role=status). Fits
-// web.RendererOptions.Toast.
+// Success and info remove themselves when the CSS hide animation ends;
+// warnings and errors stay until closed.
 templ Toast(t web.Toast) {
 	<div
 		class={ "toast", or(string(t.Kind), string(web.Info)) }

@@ -16,26 +16,15 @@ import (
 	"hypermedia/pkg/validate"
 )
 
-// Errors users see. Login has one error for an unknown email and a wrong
-// password, so it doesn't reveal who has an account.
-var (
-	errInvalidLogin = apperr.Unauthorized("Invalid email or password.")
-	errNoSession    = apperr.Unauthorized("Please log in.")
-	errNoSuchSess   = apperr.NotFound("Session not found.")
-)
-
-// Options holds a Service's dependencies and settings.
 type Options struct {
-	DB        *sqlite.DB   // required
-	Passwords Hasher       // required
-	Publisher Publisher    // events; defaults to dropping them
-	Clock     clock.Clock  // defaults to clock.System
-	Logger    *slog.Logger // defaults to slog.Default()
-
-	// Zero values get the defaults noted.
-	IdleTimeout time.Duration // DefaultIdleTimeout
-	MaxAge      time.Duration // DefaultMaxAge
-	MaxSessions int           // DefaultMaxSessions
+	DB          *sqlite.DB
+	Passwords   Hasher
+	Publisher   Publisher
+	Clock       clock.Clock
+	Logger      *slog.Logger
+	IdleTimeout time.Duration
+	MaxAge      time.Duration
+	MaxSessions int
 }
 
 func (o Options) withDefaults() Options {
@@ -66,17 +55,24 @@ func (o Options) withDefaults() Options {
 	return o
 }
 
+type Hasher interface {
+	Hash(password string) string
+	Verify(password, hash string) (ok, needsRehash bool, err error)
+}
+
+type Publisher interface {
+	Publish(ctx context.Context, e msg.Message) error
+}
+
 type discard struct{}
 
 func (discard) Publish(context.Context, msg.Message) error { return nil }
 
 type Service struct {
-	opts  Options
-	repo  *repository
-	log   *slog.Logger
-	clock clock.Clock
-
-	// touchAfter is how stale last_seen_at may get before it is written.
+	opts       Options
+	repo       *repository
+	log        *slog.Logger
+	clock      clock.Clock
 	touchAfter time.Duration
 
 	// dummyHash is verified against when an email is unknown, so a failed
@@ -102,15 +98,12 @@ func New(opts Options) *Service {
 	}
 }
 
-// Register creates a user and logs them in. Bad input and a taken email are
-// apperr.Invalid (field "email", validate.CodeTaken); the password must pass
-// secure.CheckPassword.
 func (s *Service) Register(ctx context.Context, email, password string, meta Meta) (SignedIn, error) {
 	email = normalizeEmail(email)
 
 	v := validate.New()
-	v.String("email", email).Required().Email().MaxLen(emailMaxLen)
-	checkPassword(v, "password", password, email)
+	v.String(FieldEmail, email).Required().Email().MaxLen(emailMaxLen)
+	checkPassword(v, FieldPassword, password, email)
 
 	if err := v.Err(msgFixFields); err != nil {
 		return SignedIn{}, err
@@ -133,7 +126,7 @@ func (s *Service) Register(ctx context.Context, email, password string, meta Met
 		}
 
 		if taken {
-			return apperr.Invalid(msgFixFields, apperr.Field("email", validate.CodeTaken))
+			return apperr.Invalid(msgFixFields, apperr.Field(FieldEmail, validate.CodeTaken))
 		}
 
 		if err := repo.CreateUser(ctx, u, hash); err != nil {
@@ -160,8 +153,8 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Meta) 
 	email = normalizeEmail(email)
 
 	v := validate.New()
-	v.String("email", email).Required()
-	v.String("password", password).Required()
+	v.String(FieldEmail, email).Required()
+	v.String(FieldPassword, password).Required()
 
 	if err := v.Err(msgFixFields); err != nil {
 		return SignedIn{}, err
@@ -294,8 +287,8 @@ func (s *Service) ChangePassword(ctx context.Context, sess Session, current, nex
 	}
 
 	v := validate.New()
-	v.String("current_password", current).Required()
-	checkPassword(v, "new_password", next, u.Email)
+	v.String(FieldCurrentPassword, current).Required()
+	checkPassword(v, FieldNewPassword, next, u.Email)
 
 	if err := v.Err(msgFixFields); err != nil {
 		return SignedIn{}, err
@@ -307,7 +300,7 @@ func (s *Service) ChangePassword(ctx context.Context, sess Session, current, nex
 	}
 
 	if !ok {
-		return SignedIn{}, apperr.Invalid(msgFixFields, apperr.Field("current_password", validate.CodeIncorrect))
+		return SignedIn{}, apperr.Invalid(msgFixFields, apperr.Field(FieldCurrentPassword, validate.CodeIncorrect))
 	}
 
 	newHash := s.opts.Passwords.Hash(next)
@@ -341,8 +334,6 @@ func (s *Service) ChangePassword(ctx context.Context, sess Session, current, nex
 	return in, nil
 }
 
-// Sessions lists a user's sessions, most recently seen first, expired ones
-// left out.
 func (s *Service) Sessions(ctx context.Context, userID string) ([]Session, error) {
 	all, err := s.repo.UserSessions(ctx, userID)
 	if err != nil {
@@ -380,14 +371,10 @@ func (s *Service) RevokeSession(ctx context.Context, userID, sessionID string) e
 	return nil
 }
 
-// RevokeOtherSessions ends every session of the user except keepID (the
-// current one).
 func (s *Service) RevokeOtherSessions(ctx context.Context, userID, keepID string) error {
 	return s.repo.DeleteUserSessions(ctx, userID, keepID)
 }
 
-// SweepSessions deletes expired sessions and returns how many; run it as a
-// recurring job (see SweepSessions the type).
 func (s *Service) SweepSessions(ctx context.Context) (int64, error) {
 	now := s.clock.Now()
 
@@ -401,8 +388,6 @@ func (s *Service) SweepSessions(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
-// startSession creates a session for u on repo (bound to a transaction)
-// and trims the user's sessions to MaxSessions.
 func (s *Service) startSession(ctx context.Context, repo *repository, u User, meta Meta, now time.Time) (SignedIn, error) {
 	token := secure.GenerateToken()
 
@@ -442,7 +427,6 @@ func (s *Service) publish(ctx context.Context, e msg.Message) {
 	}
 }
 
-// checkPassword adds field's errors: required, then the password policy.
 func checkPassword(v *validate.Validator, field, password, email string) {
 	v.String(field, password).Required()
 

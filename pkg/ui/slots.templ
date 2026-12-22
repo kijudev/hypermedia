@@ -2,15 +2,11 @@ package ui
 
 import "hypermedia/pkg/web"
 
-// FieldError is the error slot of one input: put it next to the input whose
-// name is field, and point the input's aria-describedby at
-// web.FieldErrorID(field). Error responses fill it; the next one clears it.
 templ FieldError(field string) {
 	@errorSlot(web.FieldErrorID(field), "")
 }
 
-// errorSlot stays in the DOM as the target web.Renderer fills; text
-// pre-fills it when a form renders again after a failed post without JS.
+// Stays in the DOM as the target web.Renderer fills, even when empty.
 templ errorSlot(id, text string) {
 	<p id={ id } class={ web.ErrorSlotClass } aria-live="polite">
 		if text != "" {

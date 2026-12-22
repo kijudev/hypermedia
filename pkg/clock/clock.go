@@ -1,5 +1,3 @@
-// Package clock lets code ask for the current time through an interface, so
-// tests can control it.
 package clock
 
 import (

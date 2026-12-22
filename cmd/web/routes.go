@@ -9,7 +9,6 @@ import (
 
 	"hypermedia/pkg/apperr"
 	"hypermedia/pkg/auth"
-	"hypermedia/pkg/auth/authweb"
 	"hypermedia/pkg/sqlite"
 	"hypermedia/pkg/ui"
 	"hypermedia/pkg/ui/gallery"
@@ -17,19 +16,17 @@ import (
 	"hypermedia/pkg/web"
 )
 
-// routesDeps is what the handlers need.
 type routesDeps struct {
 	DB     *sqlite.DB
 	Auth   *auth.Service
 	Log    *slog.Logger
-	Dev    bool // mounts development-only routes, like the ui gallery
+	Dev    bool
 	Secret []byte
 }
 
-// routes returns the app's HTTP handlers.
 func routes(d routesDeps) http.Handler {
 	rn := web.NewRenderer(web.RendererOptions{ErrorPage: errorPage, Toast: ui.Toast, Secret: d.Secret, Logger: d.Log})
-	sessions := authweb.New(authweb.Options{Auth: d.Auth, Renderer: rn})
+	sessions := auth.NewWeb(auth.WebOptions{Service: d.Auth, Renderer: rn})
 
 	router := chi.NewRouter()
 	router.Use(

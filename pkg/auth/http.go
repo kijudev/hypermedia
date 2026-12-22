@@ -1,20 +1,4 @@
-// Package authweb connects auth to HTTP: the session cookie, middleware that
-// puts the current user in the request context, and guards for pages.
-//
-//	sessions := authweb.New(authweb.Options{Auth: svc, Renderer: rn})
-//
-//	router.Use(sessions.Load)                      // current user, if any
-//	router.With(sessions.RequireUser).Get(...)     // else redirect to /login
-//	router.With(sessions.RequireGuest).Get(...)    // else redirect home
-//
-//	in, err := svc.Login(ctx, email, password, authweb.MetaFrom(r))
-//	authweb.SetCookie(w, in)
-//
-//	u, ok := authweb.CurrentUser(ctx) // in handlers and templates
-//
-// It is a package of its own so auth stays free of net/http and web stays
-// free of auth.
-package authweb
+package auth
 
 import (
 	"context"
@@ -22,20 +6,17 @@ import (
 	"net/http"
 
 	"hypermedia/pkg/apperr"
-	"hypermedia/pkg/auth"
 	"hypermedia/pkg/web"
 )
 
-type Options struct {
-	Auth     *auth.Service // required
-	Renderer *web.Renderer // required: errors and redirects
-
-	// Zero values get the defaults noted.
-	LoginPath string // where RequireUser sends anonymous users; DefaultLoginPath
-	HomePath  string // where RequireGuest sends logged-in users; DefaultHomePath
+type WebOptions struct {
+	Service   *Service
+	Renderer  *web.Renderer
+	LoginPath string
+	HomePath  string
 }
 
-func (o Options) withDefaults() Options {
+func (o WebOptions) withDefaults() WebOptions {
 	if o.LoginPath == "" {
 		o.LoginPath = DefaultLoginPath
 	}
@@ -47,27 +28,26 @@ func (o Options) withDefaults() Options {
 	return o
 }
 
-// Sessions is the session middleware.
-type Sessions struct {
-	opts Options
+type Web struct {
+	opts WebOptions
 	rn   *web.Renderer
 }
 
-// New builds Sessions; it panics without Options.Auth or Renderer.
-func New(opts Options) *Sessions {
-	if opts.Auth == nil || opts.Renderer == nil {
-		panic("authweb: Options.Auth and Renderer are required")
+// NewWeb builds a Web; it panics without WebOptions.Service or Renderer.
+func NewWeb(opts WebOptions) *Web {
+	if opts.Service == nil || opts.Renderer == nil {
+		panic("auth: WebOptions.Service and Renderer are required")
 	}
 
 	opts = opts.withDefaults()
 
-	return &Sessions{opts: opts, rn: opts.Renderer}
+	return &Web{opts: opts, rn: opts.Renderer}
 }
 
 // Load authenticates the session cookie and puts the user and session into
 // the request context. A cookie that no longer works is cleared and the
 // request goes on anonymous; other errors (the database) are rendered.
-func (s *Sessions) Load(next http.Handler) http.Handler {
+func (s *Web) Load(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := Token(r)
 		if token == "" {
@@ -76,7 +56,7 @@ func (s *Sessions) Load(next http.Handler) http.Handler {
 			return
 		}
 
-		u, sess, err := s.opts.Auth.Authenticate(r.Context(), token)
+		u, sess, err := s.opts.Service.Authenticate(r.Context(), token)
 		if apperr.Is(err, apperr.KindUnauthorized) {
 			ClearCookie(w)
 			next.ServeHTTP(w, r)
@@ -96,7 +76,7 @@ func (s *Sessions) Load(next http.Handler) http.Handler {
 }
 
 // RequireUser sends anonymous requests to LoginPath. It needs Load before it.
-func (s *Sessions) RequireUser(next http.Handler) http.Handler {
+func (s *Web) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := CurrentUser(r.Context()); !ok {
 			s.rn.Redirect(w, r, s.opts.LoginPath)
@@ -110,7 +90,7 @@ func (s *Sessions) RequireUser(next http.Handler) http.Handler {
 
 // RequireGuest sends logged-in users to HomePath, e.g. away from the login
 // page. It needs Load before it.
-func (s *Sessions) RequireGuest(next http.Handler) http.Handler {
+func (s *Web) RequireGuest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := CurrentUser(r.Context()); ok {
 			s.rn.Redirect(w, r, s.opts.HomePath)
@@ -125,21 +105,17 @@ func (s *Sessions) RequireGuest(next http.Handler) http.Handler {
 type currentKey struct{}
 
 type current struct {
-	user    auth.User
-	session auth.Session
+	user    User
+	session Session
 }
 
-// CurrentUser returns the logged-in user put in ctx by Load; ok is false
-// for anonymous requests.
-func CurrentUser(ctx context.Context) (auth.User, bool) {
+func CurrentUser(ctx context.Context) (User, bool) {
 	c, ok := ctx.Value(currentKey{}).(current)
 
 	return c.user, ok
 }
 
-// CurrentSession returns the session put in ctx by Load, e.g. to mark the
-// current one in a sessions list or to change the password.
-func CurrentSession(ctx context.Context) (auth.Session, bool) {
+func CurrentSession(ctx context.Context) (Session, bool) {
 	c, ok := ctx.Value(currentKey{}).(current)
 
 	return c.session, ok
@@ -147,7 +123,7 @@ func CurrentSession(ctx context.Context) (auth.Session, bool) {
 
 // SetCookie stores a new session's token in a cookie that expires with the
 // session. MaxAge is relative, so the client's clock doesn't matter.
-func SetCookie(w http.ResponseWriter, in auth.SignedIn) {
+func SetCookie(w http.ResponseWriter, in SignedIn) {
 	c := cookie()
 	c.Value = in.Token
 	c.MaxAge = int(in.Session.ExpiresAt.Sub(in.Session.CreatedAt).Seconds())
@@ -155,7 +131,6 @@ func SetCookie(w http.ResponseWriter, in auth.SignedIn) {
 	http.SetCookie(w, c)
 }
 
-// ClearCookie tells the browser to delete the session cookie.
 func ClearCookie(w http.ResponseWriter) {
 	c := cookie()
 	c.MaxAge = -1
@@ -177,7 +152,6 @@ func cookie() *http.Cookie {
 	}
 }
 
-// Token is the request's session token, or "".
 func Token(r *http.Request) string {
 	c, err := r.Cookie(CookieName)
 	if err != nil {
@@ -189,11 +163,11 @@ func Token(r *http.Request) string {
 
 // MetaFrom describes the client for the sessions list. The IP is the direct
 // peer (RemoteAddr); behind a proxy that is the proxy.
-func MetaFrom(r *http.Request) auth.Meta {
+func MetaFrom(r *http.Request) Meta {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		ip = r.RemoteAddr
 	}
 
-	return auth.Meta{UserAgent: r.UserAgent(), IP: ip}
+	return Meta{UserAgent: r.UserAgent(), IP: ip}
 }

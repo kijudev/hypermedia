@@ -1,4 +1,3 @@
-/* Layout primitives: a vertical stack, a wrapping row and a card. */
 @layer ui.components {
 	.stack {
 		display: grid;

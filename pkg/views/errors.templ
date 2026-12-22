@@ -2,7 +2,6 @@ package views
 
 import "strconv"
 
-// ErrorPage is the HTML page web.Renderer shows browsers for an error.
 templ ErrorPage(l LayoutData, status int, message, requestID string) {
 	@layout(l, strconv.Itoa(status)+" - hypermedia") {
 		<section class="card">

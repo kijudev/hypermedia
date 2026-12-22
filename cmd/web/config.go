@@ -1,8 +1,6 @@
 package main
 
 import (
-	"errors"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -15,13 +13,6 @@ import (
 	"hypermedia/pkg/secure"
 )
 
-var (
-	errLogLevel = errors.New("must be like info or info,jobs=debug (levels: trace, debug, info, warn, error)")
-	errUint32   = errors.New("must be a whole number from 1 to 4294967295")
-	errUint8    = errors.New("must be a whole number from 1 to 255")
-	errSecret   = fmt.Errorf("must be at least %d bytes; make one with: openssl rand -base64 48", secure.SecretMinLen)
-)
-
 type AppMode string
 
 const (
@@ -31,8 +22,8 @@ const (
 
 type Config struct {
 	Mode            AppMode
-	Secret          Secret // signs cookies; never log it
-	SecretGenerated bool   // dev without SECRET_KEY: made up at startup
+	Secret          Secret
+	SecretGenerated bool
 	ShutdownTimeout time.Duration
 	Server          ServerConfig
 	DB              DBConfig
@@ -47,7 +38,6 @@ type Secret []byte
 
 func (Secret) String() string { return "[secret]" }
 
-// LogValue keeps slog from printing the bytes.
 func (Secret) LogValue() slog.Value { return slog.StringValue("[secret]") }
 
 type ServerConfig struct {
@@ -61,7 +51,7 @@ type DBConfig struct {
 type LogConfig struct {
 	Levels logging.Levels
 	Format logging.Format
-	Source bool // add file:line to log lines
+	Source bool
 }
 
 type JobsConfig struct {
@@ -130,7 +120,6 @@ func parseSecret(s string) (Secret, error) {
 	return Secret(s), nil
 }
 
-// loadLog defaults to readable output in dev and JSON without source in prod.
 func loadLog(src *env.Source, mode AppMode) LogConfig {
 	format, source := logging.FormatPretty, true
 	if mode == AppModeProd {
@@ -162,7 +151,6 @@ func loadAuth(src *env.Source) AuthConfig {
 	}
 }
 
-// parseUint parses a whole number from 1 to T's maximum.
 func parseUint[T uint8 | uint32](s string) (T, error) {
 	n, err := strconv.ParseUint(s, 10, 64)
 	if err != nil {

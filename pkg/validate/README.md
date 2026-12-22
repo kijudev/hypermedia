@@ -1,6 +1,6 @@
 # validate
 
-`pkg/validate` checks input and collects [apperr](apperr.md) field errors. It ends in `v.Err(msg)`: nil, or an `apperr.Invalid` carrying every field error.
+`pkg/validate` checks input and collects [apperr](../apperr/README.md) field errors. It ends in `v.Err(msg)`: nil, or an `apperr.Invalid` carrying every field error.
 
 ```go
 v := validate.New()

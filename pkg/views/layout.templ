@@ -6,14 +6,11 @@ import (
 	"hypermedia/pkg/web"
 )
 
-// LayoutData is what the page shell needs on every page; handlers build it
-// per request.
 type LayoutData struct {
 	User   *auth.User  // nil for guests
 	Toasts []web.Toast // flashes from a redirect
 }
 
-// layout is the page shell: head, styles and Datastar.
 templ layout(l LayoutData, title string) {
 	<!DOCTYPE html>
 	<html lang="en">
@@ -49,7 +46,6 @@ templ layout(l LayoutData, title string) {
 	</html>
 }
 
-// Shell is the page shell around a body built elsewhere, e.g. the ui gallery.
 templ Shell(l LayoutData, title string, body templ.Component) {
 	@layout(l, title) {
 		@body

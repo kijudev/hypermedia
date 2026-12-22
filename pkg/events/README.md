@@ -1,6 +1,6 @@
 # events
 
-`pkg/events` is an in-memory, asynchronous event bus. Modules announce what happened without knowing who listens. Events are [msg](msg.md) messages, matched to handlers by kind.
+`pkg/events` is an in-memory, asynchronous event bus. Modules announce what happened without knowing who listens. Events are [msg](../msg/README.md) messages, matched to handlers by kind.
 
 ```go
 // in the publishing module
@@ -49,7 +49,7 @@ err = bus.Shutdown(ctx) // after everything that publishes; drains until ctx end
 - **Handlers are fast.** A slow handler fills its queue and makes `Publish` wait, which slows the request that published.
 - **Register while wiring.** `events.Handle` after `Start` panics.
 - **Name handlers** after what they do (`send-welcome`); the name shows up in logs.
-- **Event types live in the publishing module** (`auth.UserRegistered`); kinds are past-tense facts (`auth.user_registered`), see [msg.md](msg.md).
+- **Event types live in the publishing module** (`auth.UserRegistered`); kinds are past-tense facts (`auth.user_registered`), see [msg](../msg/README.md).
 
 ## Logs
 

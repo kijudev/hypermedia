@@ -5,8 +5,6 @@ import (
 	"log/slog"
 )
 
-// handler wraps the output handler: it decides the level per module and adds
-// the context's attributes to each record.
 type handler struct {
 	next   slog.Handler
 	levels Levels

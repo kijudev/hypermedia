@@ -12,18 +12,16 @@ import (
 )
 
 type ServerOptions struct {
-	Addr    string       // host:port; ":0" picks a free port
-	Handler http.Handler // required
-	Logger  *slog.Logger // defaults to slog.Default(); also gets net/http's own errors
+	Addr    string // host:port; ":0" picks a free port
+	Handler http.Handler
+	Logger  *slog.Logger
 
 	// Fail is called when serving fails after Start, to trigger shutdown
 	// (the cancel func of context.WithCancelCause). Without it the error is
 	// only logged.
-	Fail context.CancelCauseFunc
-
-	// Zero values get the defaults noted.
-	ReadHeaderTimeout time.Duration // DefaultReadHeaderTimeout
-	IdleTimeout       time.Duration // DefaultIdleTimeout
+	Fail              context.CancelCauseFunc
+	ReadHeaderTimeout time.Duration
+	IdleTimeout       time.Duration
 }
 
 func (o ServerOptions) withDefaults() ServerOptions {
@@ -51,7 +49,6 @@ type Server struct {
 	addr net.Addr
 }
 
-// NewServer builds a Server; it panics without Options.Handler.
 func NewServer(opts ServerOptions) *Server {
 	if opts.Handler == nil {
 		panic("web: ServerOptions.Handler is required")
@@ -101,13 +98,10 @@ func (s *Server) Start(ctx context.Context) error {
 	return nil
 }
 
-// Addr is the address the server listens on, after Start.
 func (s *Server) Addr() net.Addr {
 	return s.addr
 }
 
-// Shutdown stops accepting connections and waits for requests in flight;
-// connections still open when ctx ends are closed.
 func (s *Server) Shutdown(ctx context.Context) error {
 	err := s.srv.Shutdown(ctx)
 	if errors.Is(err, context.DeadlineExceeded) {

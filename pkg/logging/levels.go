@@ -10,14 +10,11 @@ import (
 // job poll. slog has no method for it; use Trace.
 const LevelTrace = slog.Level(-8)
 
-// Levels is a default level plus per-module overrides. The module is the
-// "module" attribute of a logger made with Module.
 type Levels struct {
 	Default slog.Level
 	Modules map[string]slog.Level
 }
 
-// For returns the level for a module, or the default.
 func (l Levels) For(module string) slog.Level {
 	if lvl, ok := l.Modules[module]; ok {
 		return lvl
@@ -43,8 +40,6 @@ var levelNames = map[slog.Level]string{
 	slog.LevelError: "ERROR",
 }
 
-// LevelName is "TRACE", "DEBUG", "INFO", "WARN" or "ERROR"; other values fall
-// back to slog's form, e.g. "INFO+2".
 func LevelName(l slog.Level) string {
 	if name, ok := levelNames[l]; ok {
 		return name
@@ -53,7 +48,6 @@ func LevelName(l slog.Level) string {
 	return l.String()
 }
 
-// ParseLevel accepts trace, debug, info, warn and error, in any case.
 func ParseLevel(s string) (slog.Level, error) {
 	for lvl, name := range levelNames {
 		if strings.EqualFold(s, name) {

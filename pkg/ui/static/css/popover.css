@@ -1,5 +1,5 @@
-/* Popover: a panel next to its button where anchor positioning works,
-   centered (the browser default) where it doesn't. */
+/* Without anchor positioning, popovers fall back to the browser's centered
+   default. */
 @layer ui.components {
 	[popover].popover {
 		padding: var(--space-3);
@@ -17,8 +17,7 @@
 		}
 	}
 
-	/* Menu: a popover of links and buttons, one per row. The browser hides
-	   it while closed. */
+	/* No display: none needed, the browser hides a closed popover. */
 	[popover].menu {
 		min-width: var(--size-menu);
 		padding: var(--space-1);

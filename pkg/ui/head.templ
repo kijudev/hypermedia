@@ -1,7 +1,6 @@
 package ui
 
-// Head links the kit's stylesheets, in cascade order, and Datastar: put it
-// in <head> before the app's own stylesheet.
+// Goes before the app's stylesheet: tokens.css declares the layer order.
 templ Head() {
 	for _, name := range stylesheets {
 		<link rel="stylesheet" href={ Asset(name) }/>

@@ -1,12 +1,3 @@
-// Package logging sets up slog: levels from TRACE to ERROR, per-module
-// levels, attributes carried in the context, and output as coloured text
-// (dev), logfmt text or JSON (prod).
-//
-// Services get a *slog.Logger in their constructor, scoped with Module, and
-// always log with the *Context methods so request attributes are included:
-//
-//	svc := auth.New(auth.Options{DB: db, Passwords: pw, Logger: logging.Module(logger, "auth")})
-//	s.log.InfoContext(ctx, "login", "user", u.ID)
 package logging
 
 import (
@@ -23,16 +14,16 @@ import (
 type Format string
 
 const (
-	FormatPretty Format = "pretty" // aligned, coloured on a terminal; for dev
-	FormatText   Format = "text"   // logfmt key=value
+	FormatPretty Format = "pretty"
+	FormatText   Format = "text"
 	FormatJSON   Format = "json"
 )
 
 type Options struct {
-	Format Format // defaults to FormatPretty
+	Format Format
 	Levels Levels
-	Source bool      // add file:line to every record
-	Out    io.Writer // defaults to os.Stderr
+	Source bool
+	Out    io.Writer
 }
 
 func (o Options) withDefaults() Options {
@@ -94,10 +85,6 @@ func Trace(ctx context.Context, l *slog.Logger, msg string, args ...any) {
 	_ = l.Handler().Handle(ctx, r)
 }
 
-// Err logs an error as an "error" group with its message and apperr kind:
-//
-//	logger.ErrorContext(ctx, "create user", logging.Err(err))
-//	// error.msg="conflict: ..." error.kind=conflict
 func Err(err error) slog.Attr {
 	if err == nil {
 		return slog.Attr{}

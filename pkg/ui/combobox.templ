@@ -2,27 +2,16 @@ package ui
 
 import "hypermedia/pkg/web"
 
-// ComboboxProps configure a Combobox.
 type ComboboxProps struct {
-	Field // Value is the initial option's value, Text its label
-
-	// ID is required: the signal namespace and id prefix, a JS identifier
-	// (Field.Name may have dots, an ID can't).
-	ID string
-
-	// OptionsURL is GET with the typed text; its handler reads it with
-	// ComboboxQuery and patches ComboboxOptions.
-	OptionsURL string
-
-	Text        string // label of the initial Value
+	Field              // Value is the initial option's value, Text its label
+	ID          string // a JS identifier: unlike Name it can't have dots
+	OptionsURL  string
+	Text        string
 	Placeholder string
 	Attrs       templ.Attributes
 }
 
-// Combobox is a text field that searches options on the server: the user
-// must pick one, and its value posts under Name from a hidden input. Typing
-// after a pick clears the value, so an unpicked field posts "". Needs JS
-// (use a Select where it must work without).
+// Typing after a pick clears the value, so an unpicked field posts "".
 templ Combobox(p ComboboxProps) {
 	{{ c := newCombobox(p.ID) }}
 	<div id={ p.ID } class="field combobox" data-signals={ c.signals(p.Text, p.value()) } { p.Attrs... }>
@@ -60,15 +49,10 @@ templ Combobox(p ComboboxProps) {
 	</div>
 }
 
-// ComboboxOptions is the listbox of the combobox with id, filled with opts
-// (an empty list says so): the options handler patches it,
-// rn.Patch(w, r, ui.ComboboxOptions(id, opts)).
 templ ComboboxOptions(id string, opts []Option) {
 	@comboboxList(id, opts, true)
 }
 
-// comboboxList is the listbox; loaded is false for the first render, before
-// any search ran.
 templ comboboxList(id string, opts []Option, loaded bool) {
 	{{ c := newCombobox(id) }}
 	<ul id={ id + listSuffix } role="listbox" class="combobox-list" data-show={ c.open }>

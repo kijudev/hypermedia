@@ -74,7 +74,7 @@ if err != nil {
 | `Accept: text/html`          | real status + `ErrorPage` with the request ID                                  |
 | anything else                | real status + JSON (`WriteJSONError`)                                          |
 
-Templates mark where errors go with the slot components of [ui](ui.md#error-slots). `pkg/web` owns only the contract both sides use: `ErrorSlotClass`, `FormHeader`, `FormErrorID(form)`, `FieldErrorID(field)` and `ToastsID`. Slots are filled by their contents (`<span>` with the escaped text) through an `[id="..."]` selector, so ids with dots work and the slot markup lives only in `pkg/ui`.
+Templates mark where errors go with the slot components of [ui](../ui/README.md#error-slots). `pkg/web` owns only the contract both sides use: `ErrorSlotClass`, `FormHeader`, `FormErrorID(form)`, `FieldErrorID(field)` and `ToastsID`. Slots are filled by their contents (`<span>` with the escaped text) through an `[id="..."]` selector, so ids with dots work and the slot markup lives only in `pkg/ui`.
 
 `FieldMessage(f)` is the English text for every `validate.Code*` and `secure.Code*` code; a new code gets a case there (a test checks each has one).
 
@@ -93,7 +93,7 @@ rn.FormError(w, r, err, func(f web.FormState) templ.Component {
 | Datastar, or a 5xx error      | same as `Error`                                                  |
 | anything else, 4xx            | real status + `page(state)`: the posted values (`r.PostForm`), the message and the first text per field |
 
-`FormState{Values, Message, Errors}` has `Posted()`, `Value(name)` and `Error(name)`; the zero value is a fresh form. [ui](ui.md#forms) controls take it as `Field.State`.
+`FormState{Values, Message, Errors}` has `Posted()`, `Value(name)` and `Error(name)`; the zero value is a fresh form. [ui](../ui/README.md#forms) controls take it as `Field.State`.
 
 ### Mapping
 
@@ -128,11 +128,11 @@ rn.Redirect(w, r, "/", web.Toast{Kind: web.Success, Text: "Welcome back."})
 | `a.URL(name)`   | `prefix + name + "?v=<hash>"`; an unknown name gets no hash (its link 404s)  |
 | `a.ServeHTTP`   | serves known files only (no directory listings); `Cache-Control: immutable` for a year with the current hash, `no-cache` without or with an old one |
 
-[ui](ui.md#assets) and [views](views.md) each wrap one around their embedded `static/`.
+[ui](../ui/README.md#assets) and [views](../views/README.md) each wrap one around their embedded `static/`.
 
 ## Server
 
-`web.NewServer(web.ServerOptions{...})` is the HTTP server as a [run](run.md) service. `Start` listens before it returns, so a taken port fails at startup; a `Serve` error after that calls `Fail`, which starts shutdown. `Shutdown` waits for requests in flight and closes connections still open at the deadline. `Addr()` is the bound address (useful with `":0"`).
+`web.NewServer(web.ServerOptions{...})` is the HTTP server as a [run](../run/README.md) service. `Start` listens before it returns, so a taken port fails at startup; a `Serve` error after that calls `Fail`, which starts shutdown. `Shutdown` waits for requests in flight and closes connections still open at the deadline. `Addr()` is the bound address (useful with `":0"`).
 
 | Option              | Default | Meaning                                              |
 | ------------------- | ------- | ---------------------------------------------------- |
@@ -146,4 +146,4 @@ rn.Redirect(w, r, "/", web.Toast{Kind: web.Success, Text: "Welcome back."})
 
 - **Real client IP** (chi `RealIP`): trusts `X-Forwarded-For` blindly, so anyone can spoof it. Add it behind a trusted-proxy setting when deploying behind one.
 - **Request timeouts** (chi `Timeout`): would cut long-lived SSE streams. The server has `ReadHeaderTimeout`; handlers use their context.
-- **Validation**: handlers decode their input and call [validate](validate.md) themselves.
+- **Validation**: handlers decode their input and call [validate](../validate/README.md) themselves.

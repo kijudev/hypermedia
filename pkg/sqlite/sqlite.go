@@ -1,19 +1,3 @@
-// Package sqlite opens a SQLite database as two connection pools on one file:
-// a single-connection writer and a pool of readers.
-//
-// SQLite allows one writer at a time. With one writer connection, writes
-// queue up in Go instead of failing with "database is locked", and
-// transactions start with BEGIN IMMEDIATE so they never fail midway when
-// upgrading from read to write. WAL mode lets readers run alongside it.
-//
-// Repositories hold a Conn and have a WithTx method returning a copy bound
-// to a transaction, so they stay unaware of transactions. A service opens
-// the transaction with Tx and binds the repositories it needs:
-//
-//	err := s.db.Tx(ctx, func(tx sqlite.DBTX) error {
-//		users := s.users.WithTx(tx)
-//		...
-//	})
 package sqlite
 
 import (
@@ -27,7 +11,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// DB is one SQLite file opened as a writer and a reader pool.
 type DB struct {
 	Write *sql.DB
 	Read  *sql.DB
@@ -85,7 +68,6 @@ func open(ctx context.Context, path, extra string) (*sql.DB, error) {
 	return db, nil
 }
 
-// Conn returns the pools for a repository to hold.
 func (db *DB) Conn() Conn {
 	return Conn{Read: db.Read, Write: db.Write}
 }

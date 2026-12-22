@@ -70,7 +70,6 @@ func (q *Queue) Shutdown(ctx context.Context) error {
 	return err
 }
 
-// start freezes registration and returns the kinds this queue handles.
 func (q *Queue) start() []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -87,7 +86,6 @@ func (q *Queue) start() []string {
 	return kinds
 }
 
-// work claims and runs jobs until ctx is cancelled.
 func (q *Queue) work(ctx, hard context.Context, kinds []string) {
 	ticker := time.NewTicker(q.opts.PollInterval)
 	defer ticker.Stop()

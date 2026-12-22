@@ -1,18 +1,3 @@
-// Package jobs is a durable job queue in SQLite.
-//
-// Jobs survive restarts and crashes and are retried with backoff. Delivery is
-// at least once: a handler may run twice for the same job (e.g. after a crash
-// mid-run), so handlers must be safe to repeat.
-//
-// Jobs are msg.Messages, matched to their one handler by kind:
-//
-//	type Welcome struct{ To string }
-//	func (Welcome) Kind() string { return "mail.welcome" }
-//
-//	jobs.Handle(q, "send-welcome", func(ctx context.Context, j Welcome) error { ... })
-//	q.Enqueue(ctx, Welcome{To: email}, jobs.Delay(time.Minute))
-//	q.WithTx(tx).Enqueue(ctx, Welcome{To: email}) // with the business write
-//	jobs.Every(q, time.Hour, SweepSessions{})
 package jobs
 
 import (
@@ -33,22 +18,18 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Migrations creates the jobs table; apply it with migrate.Up.
 var Migrations = migrate.Module{Name: "jobs", FS: migrations}
 
-// Options holds a Queue's dependencies and settings.
 type Options struct {
-	DB *sqlite.DB // required
-
-	// Zero values get the defaults noted.
-	Workers      int           // goroutines running jobs; DefaultWorkers
-	PollInterval time.Duration // how often idle workers look for jobs; DefaultPollInterval
-	Timeout      time.Duration // per run of a job; DefaultTimeout
-	MaxAttempts  int           // default for Enqueue; DefaultMaxAttempts
-	KeepDone     time.Duration // history kept for done jobs; DefaultKeepDone
-	KeepFailed   time.Duration // history kept for failed jobs; DefaultKeepFailed
-	Clock        clock.Clock   // clock.System
-	Logger       *slog.Logger  // slog.Default()
+	DB           *sqlite.DB
+	Workers      int
+	PollInterval time.Duration
+	Timeout      time.Duration
+	MaxAttempts  int
+	KeepDone     time.Duration
+	KeepFailed   time.Duration
+	Clock        clock.Clock
+	Logger       *slog.Logger
 }
 
 func (o Options) withDefaults() Options {
@@ -97,17 +78,15 @@ type Queue struct {
 
 // core is what every copy of a Queue (see WithTx) shares.
 type core struct {
-	db   *sqlite.DB
-	opts Options
-	log  *slog.Logger
-
-	mu       sync.Mutex
-	handlers map[string]*handler // by kind
-	every    map[string]recurring
-	started  bool
-
+	db         *sqlite.DB
+	opts       Options
+	log        *slog.Logger
+	mu         sync.Mutex
+	handlers   map[string]*handler
+	every      map[string]recurring
+	started    bool
 	wake       chan struct{}
-	wg         sync.WaitGroup     // workers
+	wg         sync.WaitGroup
 	stopClaims context.CancelFunc // set by Start: workers stop claiming
 	stop       context.CancelFunc // set by Start: running jobs are cancelled
 }
@@ -198,7 +177,6 @@ func (q *Queue) WithTx(tx sqlite.DBTX) *Queue {
 	return &Queue{core: q.core, conn: q.conn.WithTx(tx), inTx: true}
 }
 
-// notify wakes one idle worker without waiting.
 func (q *Queue) notify() {
 	select {
 	case q.wake <- struct{}{}:

@@ -15,20 +15,10 @@ const (
 )
 
 const (
-	// TokenSize is the number of random bytes in a token (256 bits).
-	TokenSize = 32
-
-	// idSeparator joins an ID's prefix and random part.
-	idSeparator = "_"
-
-	// idRandLen is the length of rand.Text: 26 base32 characters, 128 bits.
-	idRandLen = 26
-
-	// idAlphabet is lowercase base32 (RFC 4648), the characters of an ID's
-	// random part.
-	idAlphabet = "abcdefghijklmnopqrstuvwxyz234567"
-
-	// argon2SaltSize and argon2KeySize are the salt and hash lengths in bytes.
+	TokenSize      = 32
+	idSeparator    = "_"
+	idRandLen      = 26
+	idAlphabet     = "abcdefghijklmnopqrstuvwxyz234567"
 	argon2SaltSize = 16
 	argon2KeySize  = 32
 
@@ -41,8 +31,6 @@ const (
 	emailPartMinLen = 3
 )
 
-// SecretMinLen is the shortest secret key Signer accepts, in bytes.
 const SecretMinLen = 32
 
-// signSeparator joins a signed value's data and MAC.
 const signSeparator = "."

@@ -1,11 +1,3 @@
-// Package mail sends email through a Mailer. The app picks the
-// implementation: Console in dev, SMTP later.
-//
-//	m := mail.NewConsole(mail.ConsoleOptions{Logger: logging.Module(logger, "mail")})
-//	err := m.Send(ctx, mail.Message{To: "ada@example.com", Subject: "Welcome", Text: "..."})
-//
-// Sending is slow and can fail, so never send inline in a request: enqueue a
-// job whose handler calls Send.
 package mail
 
 import (

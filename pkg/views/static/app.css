@@ -1,9 +1,5 @@
-/*
- * The app's own styles, loaded after the ui kit's (ui.Head). Everything here
- * is in layer app, so it wins over the kit. Restyle the kit by overriding
- * its tokens (pkg/ui/static/css/tokens.css) on :root here, and use them for
- * the app's own rules too.
- */
+/* The app's styles: layer app wins over the kit. Restyle the kit by
+   overriding its tokens on :root here. */
 @layer app {
 	header.site {
 		display: flex;

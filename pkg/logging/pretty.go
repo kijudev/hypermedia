@@ -13,25 +13,20 @@ import (
 	"time"
 )
 
-// prettyHandler writes aligned, optionally coloured lines for development:
-//
-//	13:28:40.852 INFO  auth  login user=usr_... request_id=7f3a  service.go:42
 type prettyHandler struct {
 	mu     *sync.Mutex
 	out    io.Writer
 	source bool
 	color  bool
 	module string
-	prefix string // open groups, "a.b."
-	attrs  []byte // attributes from WithAttrs, already formatted
+	prefix string
+	attrs  []byte
 }
 
 func newPretty(out io.Writer, source bool) *prettyHandler {
 	return &prettyHandler{mu: &sync.Mutex{}, out: out, source: source, color: isTerminal(out)}
 }
 
-// isTerminal reports whether colours make sense: out is a terminal and
-// NO_COLOR (no-color.org) isn't set.
 func isTerminal(out io.Writer) bool {
 	if os.Getenv("NO_COLOR") != "" {
 		return false
@@ -115,7 +110,6 @@ func (h *prettyHandler) WithGroup(name string) slog.Handler {
 	return &c
 }
 
-// appendAttr writes " key=value"; groups flatten to dotted keys.
 func (h *prettyHandler) appendAttr(b []byte, prefix string, a slog.Attr) []byte {
 	a.Value = a.Value.Resolve()
 	if a.Equal(slog.Attr{}) {

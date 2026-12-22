@@ -1,14 +1,5 @@
-/*
- * Design tokens: every color, size, space, border, shadow and timing the kit
- * uses. Components read only these, so restyling is overriding a few of
- * them on :root in the app's stylesheet (layer app wins).
- *
- * Two tiers: scales derive from a few base knobs (--space, --radius, --text)
- * so one override shifts a whole scale; semantic tokens say what a value is
- * for. Colors use light-dark() and follow the OS theme.
- *
- * Loaded first: it declares the layer order for every stylesheet after it.
- */
+/* Every design value. Scales derive from --space, --radius and --text, so
+   one override shifts a whole scale. Loaded first: it declares the layers. */
 @layer ui.tokens, ui.reset, ui.base, ui.components, app;
 
 @layer ui.tokens {
@@ -28,7 +19,7 @@
 		--color-success: light-dark(#1a7f37, #4ac26b);
 		--color-warning: light-dark(#9a6700, #d29922);
 
-		/* Interaction states, derived from the colors above */
+		/* States */
 		--color-accent-hover: oklch(from var(--color-accent) calc(l - 0.06) c h);
 		--color-danger-hover: oklch(from var(--color-danger) calc(l - 0.06) c h);
 		--color-surface-hover: color-mix(in oklch, var(--color-surface), var(--color-fg) 6%);
@@ -41,7 +32,7 @@
 		--shadow-sm: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
 		--shadow-lg: 0 1rem 3rem rgb(0 0 0 / 0.25);
 
-		/* Spacing: one base, a scale from it */
+		/* Spacing */
 		--space: 1rem;
 		--space-1: calc(var(--space) * 0.25);
 		--space-2: calc(var(--space) * 0.5);
@@ -79,17 +70,17 @@
 		--underline-offset: 0.15em;
 
 		/* Sizes */
-		--size-content: 28rem; /* stacks, cards, dialogs */
+		--size-content: 28rem;
 		--size-toast: 22rem;
-		--size-menu: 10rem; /* a menu's minimum width */
-		--size-listbox: 16rem; /* a combobox list's maximum height */
-		--size-check: 1rem; /* checkboxes and radios */
+		--size-menu: 10rem; /* min width */
+		--size-listbox: 16rem; /* max height */
+		--size-check: 1rem;
 
 		/* Motion */
 		--duration-fast: 0.2s;
 		--duration-normal: 0.3s;
 		--duration-spin: 0.6s;
-		--toast-delay: 5s; /* success and info toasts hide after it */
+		--toast-delay: 5s;
 
 		/* Stacking */
 		--z-dropdown: 10;

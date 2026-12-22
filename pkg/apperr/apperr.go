@@ -1,9 +1,3 @@
-// Package apperr is the application's error type: a kind from a closed set,
-// a message that is safe to show, per-field problems and the wrapped cause.
-//
-// Errors that are not *Error count as KindInternal, so an unwrapped error
-// never leaks details to the user. Mapping kinds to transport codes (HTTP
-// status etc.) belongs to the transport layer, not here.
 package apperr
 
 import (
@@ -46,9 +40,9 @@ func (k Kind) String() string {
 
 type Error struct {
 	Kind    Kind
-	Message string       // safe to show the user; may be empty
-	Fields  []FieldError // per-field problems, in form order
-	Err     error        // cause, for logs only
+	Message string // safe to show the user; may be empty
+	Fields  []FieldError
+	Err     error // cause, for logs only
 }
 
 func New(kind Kind, msg string) *Error {

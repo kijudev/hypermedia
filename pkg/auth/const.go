@@ -2,15 +2,27 @@ package auth
 
 import "time"
 
-// Defaults for Options; exported so app config can use the same values.
 const (
-	DefaultIdleTimeout = 7 * 24 * time.Hour  // a session unused this long ends
-	DefaultMaxAge      = 30 * 24 * time.Hour // a session ends this long after login, used or not
-	DefaultMaxSessions = 20                  // per user; logging in beyond it ends the least recently seen
+	FieldEmail           = "email"
+	FieldPassword        = "password"
+	FieldCurrentPassword = "current_password"
+	FieldNewPassword     = "new_password"
+)
+
+const CookieName = "__Host-session"
+
+const (
+	DefaultLoginPath = "/login"
+	DefaultHomePath  = "/"
 )
 
 const (
-	// userPrefix and sessionPrefix are the secure.ID prefixes.
+	DefaultIdleTimeout = 7 * 24 * time.Hour
+	DefaultMaxAge      = 30 * 24 * time.Hour
+	DefaultMaxSessions = 20 // per user; logging in beyond it ends the least recently seen
+)
+
+const (
 	userPrefix    = "usr"
 	sessionPrefix = "ses"
 
@@ -22,11 +34,11 @@ const (
 	touchIdleParts = 4
 
 	// emailMaxLen is the longest email address accepted (RFC 5321 path limit).
-	emailMaxLen = 254
-
-	// userAgentMaxLen caps the stored User-Agent; longer ones are cut.
+	emailMaxLen     = 254
 	userAgentMaxLen = 512
 
-	// msgFixFields is the form-level message of validation errors.
-	msgFixFields = "Please fix the highlighted fields."
+	// loginFormID and registerFormID are the forms' ids and signal
+	// namespaces (JS identifiers).
+	loginFormID    = "login"
+	registerFormID = "register"
 )

@@ -7,7 +7,6 @@ import (
 	"net/url"
 )
 
-// Toast is a short message shown in the corner of the page.
 type Toast struct {
 	Kind ToastKind `json:"k"`
 	Text string    `json:"t"`
@@ -52,14 +51,12 @@ func (rn *Renderer) LoadFlash(next http.Handler) http.Handler {
 	})
 }
 
-// Flashes are the toasts LoadFlash found for this page.
 func Flashes(ctx context.Context) []Toast {
 	toasts, _ := ctx.Value(flashKey{}).([]Toast)
 
 	return toasts
 }
 
-// setFlash leaves toasts for the next page; toasts without text are none.
 func (rn *Renderer) setFlash(w http.ResponseWriter, toasts []Toast) {
 	keep := make([]Toast, 0, len(toasts))
 	for _, t := range toasts {

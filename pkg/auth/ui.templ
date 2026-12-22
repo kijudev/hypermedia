@@ -1,0 +1,39 @@
+package auth
+
+import (
+	"hypermedia/pkg/ui"
+	"hypermedia/pkg/web"
+)
+
+type FormProps struct {
+	Action string        // where the form posts, e.g. "/login"
+	State  web.FormState // after a failed post without JS
+}
+
+templ LoginForm(p FormProps) {
+	@ui.Form(ui.FormProps{ID: loginFormID, Action: p.Action, State: p.State}) {
+		@ui.Input(ui.InputProps{Name: FieldEmail, Label: "Email", Required: true, State: p.State, Type: "email", Autocomplete: "email"})
+		@ui.Input(ui.InputProps{Name: FieldPassword, Label: "Password", Required: true, State: p.State, Type: "password", Autocomplete: "current-password"})
+		@ui.Button(ui.ButtonProps{Type: "submit"}) {
+			Log in
+		}
+	}
+}
+
+templ RegisterForm(p FormProps) {
+	@ui.Form(ui.FormProps{ID: registerFormID, Action: p.Action, State: p.State}) {
+		@ui.Input(ui.InputProps{Name: FieldEmail, Label: "Email", Required: true, State: p.State, Type: "email", Autocomplete: "email"})
+		@ui.Input(ui.InputProps{
+			Name:         FieldPassword,
+			Label:        "Password",
+			Hint:         "At least 8 characters. Long and unusual beats complex.",
+			Required:     true,
+			State:        p.State,
+			Type:         "password",
+			Autocomplete: "new-password",
+		})
+		@ui.Button(ui.ButtonProps{Type: "submit"}) {
+			Create account
+		}
+	}
+}

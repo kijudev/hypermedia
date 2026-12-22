@@ -1,24 +1,17 @@
 package ui
 
-// PopoverProps configure a Popover or Menu.
 type PopoverProps struct {
-	// ID is required: the popover's id, a JS identifier. Toggle it with a
-	// button carrying Toggles(ID).
 	ID    string
 	Attrs templ.Attributes
 }
 
-// Popover is a native popover panel next to its button: it closes on a
-// click outside or Escape, no JS needed.
 templ Popover(p PopoverProps) {
 	@popover(p, "popover") {
 		{ children... }
 	}
 }
 
-// Menu is a Popover listing actions: its children are links and buttons
-// (forms with a button are fine, e.g. "Log out"), reached with Tab. No
-// role=menu: a plain list is what site actions and navigation should be.
+// No role=menu: a plain list is right for site actions and navigation.
 templ Menu(p PopoverProps) {
 	@popover(p, "popover menu") {
 		{ children... }

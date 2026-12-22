@@ -1,4 +1,3 @@
-/* Form controls: label, control, hint and error slot in a column. */
 @layer ui.components {
 	.field {
 		display: grid;
@@ -10,7 +9,6 @@
 		}
 	}
 
-	/* Checkbox: box and label on one line, hint and error under the label. */
 	.field.check {
 		grid-template-columns: auto 1fr;
 		align-items: center;
@@ -43,7 +41,7 @@
 		font-size: var(--text-sm);
 	}
 
-	/* Error slots stay in the DOM as patch targets; empty ones take no space. */
+	/* Slots stay in the DOM as patch targets. */
 	.error-slot {
 		color: var(--color-danger);
 		font-size: var(--text-sm);
@@ -53,7 +51,6 @@
 		}
 	}
 
-	/* A Form's request is in flight: its submit buttons spin. */
 	form[aria-busy="true"] .btn[type="submit"] {
 		cursor: progress;
 		pointer-events: none;

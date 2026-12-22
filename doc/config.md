@@ -21,15 +21,15 @@ Settings come from environment variables, with `.env` as a fallback. Two package
 | `SECRET_KEY`       | random per start (dev only)   | at least 32 bytes, signs cookies (flash); **required in prod**. Make one: `openssl rand -base64 48` |
 | `SERVER_ADDR`      | `:8080`                       | listen address                                                           |
 | `DB_PATH`          | `app.db`                      | SQLite file path                                                         |
-| `LOG_LEVEL`        | `info`                        | `trace` to `error`, plus `module=level` pairs ([logging.md](logging.md)) |
+| `LOG_LEVEL`        | `info`                        | `trace` to `error`, plus `module=level` pairs ([logging](../pkg/logging/README.md)) |
 | `LOG_FORMAT`       | `pretty` (dev), `json` (prod) | `pretty`, `text`, `json`                                                 |
 | `LOG_SOURCE`       | `true` (dev), `false` (prod)  | add file:line to log lines                                               |
-| `JOBS_WORKERS`     | `4`                           | jobs running at once ([jobs.md](jobs.md))                                |
+| `JOBS_WORKERS`     | `4`                           | jobs running at once ([jobs](../pkg/jobs/README.md))                                |
 | `JOBS_KEEP_DONE`   | `168h`                        | how long done jobs stay in the table                                     |
 | `JOBS_KEEP_FAILED` | `720h`                        | how long failed jobs stay in the table                                   |
-| `SESSION_IDLE_TIMEOUT` | `168h`                    | a session unused this long ends ([auth.md](auth.md))                     |
+| `SESSION_IDLE_TIMEOUT` | `168h`                    | a session unused this long ends ([auth](../pkg/auth/README.md))                     |
 | `SESSION_MAX_AGE`  | `720h`                        | a session ends this long after login                                     |
-| `ARGON2_MEMORY`    | `19456`                       | Argon2id memory in KiB ([secure.md](secure.md))                          |
+| `ARGON2_MEMORY`    | `19456`                       | Argon2id memory in KiB ([secure](../pkg/secure/README.md))                          |
 | `ARGON2_TIME`      | `2`                           | Argon2id passes                                                          |
 | `ARGON2_THREADS`   | `1`                           | Argon2id parallelism, 1 to 255                                           |
 
@@ -53,7 +53,7 @@ type Config struct {
 
 ## Errors
 
-All problems are reported together, never just the first. A broken config is the operator's problem, never a user's, so `Err()` returns an `apperr.Internal("invalid configuration")` wrapping every problem (see [apperr.md](apperr.md)):
+All problems are reported together, never just the first. A broken config is the operator's problem, never a user's, so `Err()` returns an `apperr.Internal("invalid configuration")` wrapping every problem (see [apperr](../pkg/apperr/README.md)):
 
 ```
 internal: invalid configuration: APP_MODE: must be one of [dev prod]

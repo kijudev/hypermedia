@@ -1,6 +1,5 @@
 package ui
 
-// ButtonVariant is how a Button looks.
 type ButtonVariant string
 
 const (
@@ -11,7 +10,6 @@ const (
 	Link      ButtonVariant = "link" // looks like a link, e.g. "Log out" in a form
 )
 
-// ButtonProps configure a Button.
 type ButtonProps struct {
 	Variant  ButtonVariant
 	Type     string // "button" by default; "submit" in forms
@@ -20,8 +18,6 @@ type ButtonProps struct {
 	Attrs    templ.Attributes
 }
 
-// Button is a <button>, or an <a> styled as one when Href is set. Inside a
-// Form, submit buttons show a spinner while the form is busy.
 templ Button(p ButtonProps) {
 	if p.Href != "" {
 		<a href={ templ.URL(p.Href) } class={ "btn", templ.KV(string(p.Variant), p.Variant != Primary) } { p.Attrs... }>

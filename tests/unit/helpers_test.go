@@ -1,4 +1,3 @@
-// Package unit tests the pkg/ packages through their exported APIs.
 package unit
 
 import (
@@ -16,7 +15,6 @@ import (
 	"hypermedia/pkg/sqlite"
 )
 
-// testStart is the fake clock's starting time in every test.
 var testStart = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 const (
@@ -24,13 +22,10 @@ const (
 	waitStep    = 5 * time.Millisecond
 )
 
-// quietLog discards everything; tests assert on behaviour, not log lines.
 func quietLog() *slog.Logger {
 	return logging.NewLogger(logging.Options{Out: io.Discard})
 }
 
-// newDB opens a fresh database file in a temp dir with every module's
-// migrations applied.
 func newDB(t *testing.T) *sqlite.DB {
 	t.Helper()
 
@@ -53,8 +48,6 @@ func newClock() *clock.Fake {
 	return clock.NewFake(testStart)
 }
 
-// eventually polls cond until it holds or waitTimeout passes; tick runs
-// before each check (e.g. to move a fake clock forward).
 func eventually(t *testing.T, what string, tick func(), cond func() bool) {
 	t.Helper()
 

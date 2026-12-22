@@ -8,7 +8,6 @@ import (
 	"hypermedia/pkg/secure"
 )
 
-// cheap keeps tests fast; production uses the defaults.
 var cheap = secure.PasswordOptions{Memory: 64, Time: 1, Threads: 1}
 
 func TestPasswordHashVerify(t *testing.T) {

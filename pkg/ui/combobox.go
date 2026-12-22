@@ -12,13 +12,11 @@ import (
 // sent to the server), the rest stay in the browser.
 const (
 	cbQuery  = "q"
-	cbValue  = "_value"  // the picked option's value, bound to the hidden input
-	cbOpen   = "_open"   // the listbox shows
+	cbValue  = "_value"
+	cbOpen   = "_open"
 	cbActive = "_active" // index of the highlighted option, -1 for none
 )
 
-// ComboboxQuery is what the user typed into the combobox with id, read from
-// the signals of its options request.
 func ComboboxQuery(r *http.Request, id string) string {
 	var signals map[string]any
 	if err := datastar.ReadSignals(r, &signals); err != nil {
@@ -31,12 +29,10 @@ func ComboboxQuery(r *http.Request, id string) string {
 	return q
 }
 
-// combobox builds the Datastar expressions of the combobox with id. They
-// are long, so each is assembled here from named parts.
 type combobox struct {
 	id                     string
-	q, value, open, active string // the signals' $paths
-	activeID               string // JS expression: the highlighted option's id
+	q, value, open, active string
+	activeID               string
 }
 
 func newCombobox(id string) combobox {
@@ -52,7 +48,6 @@ func newCombobox(id string) combobox {
 	return c
 }
 
-// signals is the initial signal object: the picked option's text and value.
 func (c combobox) signals(text, value string) string {
 	b, _ := json.Marshal(map[string]map[string]any{c.id: {
 		cbQuery: text, cbValue: value, cbOpen: false, cbActive: -1,
@@ -61,8 +56,6 @@ func (c combobox) signals(text, value string) string {
 	return string(b)
 }
 
-// fetch opens the list and loads the options for the typed text, sending
-// only that signal.
 func (c combobox) fetch(url string) string {
 	return c.open + " = true; @get(" + jsString(url) + ", {filterSignals: {include: /^" + c.id + `\.` + cbQuery + "$/}})"
 }
@@ -79,8 +72,6 @@ func (c combobox) onBlur() string {
 	return c.open + " = false; " + c.value + " || (" + c.q + " = '')"
 }
 
-// onKeydown: arrows move the highlight (and open the list), Enter picks the
-// highlighted option, Escape closes the list.
 func (c combobox) onKeydown() string {
 	count := "document.querySelectorAll(" + jsString("#"+c.id+listSuffix+" [role=option]") + ").length"
 	option := "document.getElementById(" + c.activeID + ")"
@@ -94,8 +85,6 @@ func (c combobox) onKeydown() string {
 		" : null"
 }
 
-// activeDescendant points the input at the highlighted option for screen
-// readers.
 func (c combobox) activeDescendant() string {
 	return c.active + " >= 0 ? " + c.activeID + " : ''"
 }
@@ -104,8 +93,6 @@ func (c combobox) optionID(i int) string {
 	return c.id + optionSuffix + strconv.Itoa(i)
 }
 
-// pick chooses an option: its value goes to the hidden input, its label
-// into the text field.
 func (c combobox) pick(o Option) string {
 	return c.value + " = " + jsString(o.Value) + "; " + c.q + " = " + jsString(o.Label) + "; " +
 		c.open + " = false; " + c.active + " = -1"

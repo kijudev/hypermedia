@@ -1,4 +1,3 @@
-// Command web runs the app's HTTP server with its background workers.
 package main
 
 import (
@@ -31,7 +30,6 @@ func start() error {
 	})
 	slog.SetDefault(logger)
 
-	// fail cancels ctx with a cause when a service fails while running.
 	ctx, fail := context.WithCancelCause(context.Background())
 	defer fail(nil)
 

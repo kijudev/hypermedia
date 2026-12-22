@@ -44,7 +44,6 @@ const (
 		VALUES (?, ?, ?, ` + statusPending + `, ?, ?, ?, ?)
 		ON CONFLICT (unique_key) WHERE unique_key IS NOT NULL AND status IN (` + statusPending + `, ` + statusRunning + `)
 		DO NOTHING`
-
 	queryByUnique = `
 		SELECT id FROM jobs
 		WHERE unique_key = ? AND status IN (` + statusPending + `, ` + statusRunning + `)`
@@ -63,30 +62,21 @@ const (
 			LIMIT 1
 		)
 		RETURNING id, kind, payload, attempts, max_attempts`
-
-	// queryFailLost fails running jobs whose lock expired on their last
-	// attempt. Kinds are appended as an IN list.
 	queryFailLost = `
 		UPDATE jobs
 		SET status = ` + statusFailed + `, locked_until = NULL, last_error = ?, finished_at = ?
 		WHERE status = ` + statusRunning + ` AND locked_until <= ? AND attempts >= max_attempts
 		  AND kind IN %s
 		RETURNING id, kind`
-
 	outcomeWhere = ` WHERE id = ? AND status = ` + statusRunning + ` AND attempts = ?`
-
-	queryDone = `
+	queryDone    = `
 		UPDATE jobs SET status = ` + statusDone + `, locked_until = NULL, last_error = NULL, finished_at = ?` + outcomeWhere
-
 	queryFailed = `
 		UPDATE jobs SET status = ` + statusFailed + `, locked_until = NULL, last_error = ?, finished_at = ?` + outcomeWhere
-
 	queryRetry = `
 		UPDATE jobs SET status = ` + statusPending + `, locked_until = NULL, last_error = ?, run_at = ?` + outcomeWhere
-
 	queryRelease = `
 		UPDATE jobs SET status = ` + statusPending + `, locked_until = NULL, attempts = attempts - 1, run_at = ?` + outcomeWhere
-
 	queryDeleteFinished = `
 		DELETE FROM jobs
 		WHERE (status = ` + statusDone + ` AND finished_at < ?) OR (status = ` + statusFailed + ` AND finished_at < ?)`
@@ -120,7 +110,6 @@ func insertJob(ctx context.Context, db sqlite.DBTX, j newJob) (string, error) {
 	return id, err
 }
 
-// claimJob takes the next due job of one of kinds, or returns nil.
 func claimJob(ctx context.Context, db sqlite.DBTX, kinds []string, now, lease time.Time) (*claimed, error) {
 	args := append([]any{lease.Unix(), now.Unix(), now.Unix()}, kindArgs(kinds)...)
 
@@ -142,7 +131,6 @@ func claimJob(ctx context.Context, db sqlite.DBTX, kinds []string, now, lease ti
 	return &j, nil
 }
 
-// failLostJobs fails jobs of kinds whose worker died on their last attempt.
 func failLostJobs(ctx context.Context, db sqlite.DBTX, kinds []string, now time.Time) ([]lost, error) {
 	args := append([]any{errWorkerLost, now.Unix(), now.Unix()}, kindArgs(kinds)...)
 
@@ -179,7 +167,6 @@ func markRetry(ctx context.Context, db sqlite.DBTX, j *claimed, cause error, run
 	return outcome(ctx, db, queryRetry, cause.Error(), runAt.Unix(), j.id, j.attempt)
 }
 
-// markReleased puts a job back without using up its attempt.
 func markReleased(ctx context.Context, db sqlite.DBTX, j *claimed, now time.Time) (bool, error) {
 	return outcome(ctx, db, queryRelease, now.Unix(), j.id, j.attempt)
 }
@@ -206,7 +193,6 @@ func deleteFinished(ctx context.Context, db sqlite.DBTX, doneBefore, failedBefor
 	return res.RowsAffected()
 }
 
-// inList is "(?, ?, ?)" for n values.
 func inList(n int) string {
 	return "(" + strings.TrimSuffix(strings.Repeat("?, ", n), ", ") + ")"
 }

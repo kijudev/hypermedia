@@ -62,7 +62,7 @@ A logger opened with `WithGroup` puts context attributes inside that group. Avoi
 
 ## Errors
 
-`logging.Err(err)` adds an `error` group with the message and the [apperr](apperr.md) kind:
+`logging.Err(err)` adds an `error` group with the message and the [apperr](../apperr/README.md) kind:
 
 ```go
 s.log.ErrorContext(ctx, "create user", logging.Err(err))

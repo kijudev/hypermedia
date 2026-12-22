@@ -5,13 +5,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"hypermedia/pkg/auth/authweb"
+	"hypermedia/pkg/auth"
 )
 
-func TestAuthwebSessions(t *testing.T) {
+func TestAuthWebSessions(t *testing.T) {
 	ctx := t.Context()
 	svc, _ := newAuth(t, newClock(), cheap)
-	sessions := authweb.New(authweb.Options{Auth: svc, Renderer: newRenderer()})
+	sessions := auth.NewWeb(auth.WebOptions{Service: svc, Renderer: newRenderer()})
 
 	in, err := svc.Register(ctx, testEmail, testPassword, testMeta)
 	if err != nil {
@@ -20,23 +20,23 @@ func TestAuthwebSessions(t *testing.T) {
 
 	// SetCookie: the cookie lives as long as the session.
 	rec := httptest.NewRecorder()
-	authweb.SetCookie(rec, in)
+	auth.SetCookie(rec, in)
 
 	cookie := rec.Result().Cookies()[0]
-	if cookie.Name != authweb.CookieName || cookie.Value != in.Token || cookie.MaxAge != int(testMaxAge.Seconds()) {
+	if cookie.Name != auth.CookieName || cookie.Value != in.Token || cookie.MaxAge != int(testMaxAge.Seconds()) {
 		t.Errorf("cookie %+v", cookie)
 	}
 
 	var seen string
 	page := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u, _ := authweb.CurrentUser(r.Context())
+		u, _ := auth.CurrentUser(r.Context())
 		seen = u.Email
 	})
 
 	serve := func(h http.Handler, token string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		if token != "" {
-			r.AddCookie(&http.Cookie{Name: authweb.CookieName, Value: token})
+			r.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
 		}
 
 		rec := httptest.NewRecorder()
@@ -59,12 +59,11 @@ func TestAuthwebSessions(t *testing.T) {
 		t.Errorf("bogus cookie: user %q, cookies %v", seen, rec.Result().Cookies())
 	}
 
-	// Guards.
-	if rec := serve(sessions.Load(sessions.RequireUser(page)), ""); rec.Header().Get("Location") != authweb.DefaultLoginPath {
+	if rec := serve(sessions.Load(sessions.RequireUser(page)), ""); rec.Header().Get("Location") != auth.DefaultLoginPath {
 		t.Errorf("RequireUser, anonymous: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	if rec := serve(sessions.Load(sessions.RequireGuest(page)), in.Token); rec.Header().Get("Location") != authweb.DefaultHomePath {
+	if rec := serve(sessions.Load(sessions.RequireGuest(page)), in.Token); rec.Header().Get("Location") != auth.DefaultHomePath {
 		t.Errorf("RequireGuest, logged in: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 

@@ -1,6 +1,6 @@
 # views
 
-`pkg/views` (`package views`) holds the app's markup: the page shell, pages, partials and the error page, plus the app's stylesheet. It is the one app-specific package under `pkg/`: built from the [ui](ui.md) kit, imported by any binary under `cmd/`; handlers stay in `cmd/`.
+`pkg/views` (`package views`) holds the app's markup: the page shell, pages, partials and the error page, plus the app's stylesheet. It is the one app-specific package under `pkg/`: built from the [ui](../ui/README.md) kit, imported by any binary under `cmd/`; handlers stay in `cmd/`.
 
 ```
 pkg/views/
@@ -13,7 +13,7 @@ pkg/views/
     app.css         the app's styles, layer app, on top of the kit's
 ```
 
-`Asset("app.css")` is the hashed URL of an app file; routes mount `Static()` at `StaticPrefix` (`/static/app/`, next to the kit's `/static/ui/`). Components come from [ui](ui.md). The shell's `<head>` is `@ui.Head()` (the kit's stylesheets and Datastar), then `app.css`.
+`Asset("app.css")` is the hashed URL of an app file; routes mount `Static()` at `StaticPrefix` (`/static/app/`, next to the kit's `/static/ui/`). Components come from [ui](../ui/README.md). The shell's `<head>` is `@ui.Head()` (the kit's stylesheets and Datastar), then `app.css`.
 
 One file per area; a page and the partials it patches live together.
 
@@ -45,7 +45,7 @@ The page sets its own title (`@layout(l, "Log in") { ... }`). In `cmd/web/views.
 
 | Helper                  | Does                                                               |
 | ----------------------- | ------------------------------------------------------------------ |
-| `layoutData(r)`         | builds `LayoutData` from the request (current user via `authweb`)  |
+| `layoutData(r)`         | builds `LayoutData` from the request (current user via `auth`)     |
 | `page(rn, views.X)`     | a handler for a page that needs only `LayoutData`                  |
 | `errorPage`             | `web.RendererOptions.ErrorPage`, so error pages show the user too  |
 | `formPage(rn, views.X)` | a handler for a form page, fresh (`views.X(l, web.FormState{})`)    |

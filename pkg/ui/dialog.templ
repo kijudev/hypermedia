@@ -1,34 +1,25 @@
 package ui
 
-// DialogProps configure a Dialog.
 type DialogProps struct {
-	// ID is required: the dialog's id, a JS identifier. Open it with a
-	// button carrying Opens(ID).
-	ID    string
+	ID    string // a JS identifier
 	Title string
 
-	// ContentURL makes the dialog lazy: every time it opens, it GETs this
-	// URL and the handler patches DialogBody(ID) with the content.
+	// ContentURL makes the dialog lazy: GET on every open, the handler
+	// patches DialogBody(ID).
 	ContentURL string
 
-	// Fallback is where a lazy dialog links without JS: a full page with
-	// the same content.
+	// Fallback is a lazy dialog's link without JS.
 	Fallback string
 
-	// LightDismiss closes the dialog on a click outside. Off by default, so
-	// a form in it can't lose its input by accident; Escape always closes.
+	// Off by default, so a click outside can't lose a form's input.
 	LightDismiss bool
 
-	// Open renders the dialog open (non-modal), for a page rendered again
-	// after a failed post from it without JS.
-	Open bool
-
+	// Open renders it non-modal, for a page rendered again after a failed
+	// post from it without JS.
+	Open  bool
 	Attrs templ.Attributes
 }
 
-// Dialog is a native modal <dialog> with a title and a close button. Its
-// children are the body; a lazy dialog (ContentURL) loads its body instead.
-// After a successful post from inside, web.Renderer.CloseDialog closes it.
 templ Dialog(p DialogProps) {
 	<dialog
 		id={ p.ID }
@@ -62,15 +53,12 @@ templ Dialog(p DialogProps) {
 	</dialog>
 }
 
-// DialogBody is the body of the Dialog with id; a lazy dialog's handler
-// patches it with the content: rn.Patch(w, r, ui.DialogBody(id)).
 templ DialogBody(id string) {
 	<div id={ id + bodySuffix } class="dialog-body">
 		{ children... }
 	</div>
 }
 
-// ConfirmProps configure a Confirm.
 type ConfirmProps struct {
 	ID      string // required: the dialog's id, a JS identifier
 	Action  string // where confirming posts
@@ -81,10 +69,6 @@ type ConfirmProps struct {
 	Trigger ButtonVariant
 }
 
-// Confirm guards a destructive post: its button opens a small dialog with
-// the message, and only the dialog's Danger button posts Action. Works
-// without JS (native invokers, plain post). Errors show in the dialog;
-// on success, answer with web.Renderer.CloseDialog.
 templ Confirm(p ConfirmProps) {
 	@Button(ButtonProps{Variant: p.Trigger, Attrs: Opens(p.ID)}) {
 		{ p.Label }

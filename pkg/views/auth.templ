@@ -1,7 +1,7 @@
 package views
 
 import (
-	"hypermedia/pkg/ui"
+	"hypermedia/pkg/auth"
 	"hypermedia/pkg/web"
 )
 
@@ -9,13 +9,7 @@ templ LoginPage(l LayoutData, f web.FormState) {
 	@layout(l, "Log in") {
 		<section class="card">
 			<h1>Log in</h1>
-			@ui.Form(ui.FormProps{ID: "login", Action: "/login", State: f}) {
-				@ui.Input(ui.InputProps{Name: "email", Label: "Email", Required: true, State: f, Type: "email", Autocomplete: "email"})
-				@ui.Input(ui.InputProps{Name: "password", Label: "Password", Required: true, State: f, Type: "password", Autocomplete: "current-password"})
-				@ui.Button(ui.ButtonProps{Type: "submit"}) {
-					Log in
-				}
-			}
+			@auth.LoginForm(auth.FormProps{Action: "/login", State: f})
 			<p>No account yet? <a href="/register">Register</a></p>
 		</section>
 	}
@@ -25,21 +19,7 @@ templ RegisterPage(l LayoutData, f web.FormState) {
 	@layout(l, "Register") {
 		<section class="card">
 			<h1>Register</h1>
-			@ui.Form(ui.FormProps{ID: "register", Action: "/register", State: f}) {
-				@ui.Input(ui.InputProps{Name: "email", Label: "Email", Required: true, State: f, Type: "email", Autocomplete: "email"})
-				@ui.Input(ui.InputProps{
-					Name:         "password",
-					Label:        "Password",
-					Hint:         "At least 8 characters. Long and unusual beats complex.",
-					Required:     true,
-					State:        f,
-					Type:         "password",
-					Autocomplete: "new-password",
-				})
-				@ui.Button(ui.ButtonProps{Type: "submit"}) {
-					Create account
-				}
-			}
+			@auth.RegisterForm(auth.FormProps{Action: "/register", State: f})
 			<p>Already registered? <a href="/login">Log in</a></p>
 		</section>
 	}

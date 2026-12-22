@@ -66,7 +66,6 @@ func newApp(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) 
 	return a, nil
 }
 
-// Handler returns the app's HTTP routes.
 func (a *App) Handler() http.Handler {
 	return routes(routesDeps{
 		DB:     a.DB,

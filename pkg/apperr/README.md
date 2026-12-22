@@ -12,7 +12,7 @@
 Rules:
 
 - Any error that is not an `*apperr.Error` counts as `KindInternal`. Forgetting to wrap fails safe: the user sees a generic message, details stay in the logs.
-- `apperr` knows nothing about HTTP. Mapping kinds to status codes lives in the web layer, in one place: `web.Status` ([web.md](web.md#errors)).
+- `apperr` knows nothing about HTTP. Mapping kinds to status codes lives in the web layer, in one place: `web.Status` ([web](../web/README.md#errors)).
 - Never put internal details (SQL, paths, IDs of other users) in `Message`.
 
 ## Kinds
@@ -50,7 +50,7 @@ return fmt.Errorf("posts.publish: %w", err)
 
 Field problems are a code plus key/value params (like `slog`), so text is produced, and later translated, where it is rendered. `Field` is a dot path for nested input: `address.city`, `items.0.name`.
 
-For forms, use [validate](validate.md). By hand:
+For forms, use [validate](../validate/README.md). By hand:
 
 ```go
 return apperr.Invalid("Start date must be before end date.",

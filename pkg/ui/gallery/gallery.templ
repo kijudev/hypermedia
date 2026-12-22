@@ -7,7 +7,6 @@ import (
 	"hypermedia/pkg/web"
 )
 
-// withErrors is a posted state that shows every field's error look.
 var withErrors = web.FormState{
 	Values: map[string][]string{"bad_email": {"not-an-email"}},
 	Errors: map[string]string{

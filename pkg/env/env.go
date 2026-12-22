@@ -1,9 +1,3 @@
-// Package env reads typed settings from the environment and .env files.
-//
-// Lookups never stop at the first problem: every missing or invalid value
-// is recorded as "KEY: <error>" (see errors.go), and Err reports them all at
-// once, wrapped in an apperr.Internal: a broken config is the operator's
-// problem, never a user's.
 package env
 
 import (
@@ -101,7 +95,6 @@ func Parse[T any](e *Source, key string, def T, fail error, parse func(string) (
 	return v
 }
 
-// MustParse is like Parse, but records ErrRequired when key is unset.
 func MustParse[T any](e *Source, key string, fail error, parse func(string) (T, error)) T {
 	var zero T
 	if _, ok := e.get(key); !ok {
@@ -113,7 +106,6 @@ func MustParse[T any](e *Source, key string, fail error, parse func(string) (T, 
 	return Parse(e, key, zero, fail, parse)
 }
 
-// OneOf accepts only the listed values.
 func OneOf[T ~string](e *Source, key string, def T, allowed ...T) T {
 	raw, ok := e.get(key)
 	if !ok {

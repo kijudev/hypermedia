@@ -18,12 +18,10 @@ type enqueueOptions struct {
 
 type EnqueueOption func(*enqueueOptions)
 
-// Delay runs the job no earlier than d from now.
 func Delay(d time.Duration) EnqueueOption {
 	return func(o *enqueueOptions) { o.delay = d }
 }
 
-// At runs the job no earlier than t.
 func At(t time.Time) EnqueueOption {
 	return func(o *enqueueOptions) { o.runAt = t }
 }
@@ -35,12 +33,10 @@ func Unique(key string) EnqueueOption {
 	return func(o *enqueueOptions) { o.unique = key }
 }
 
-// MaxAttempts overrides Options.MaxAttempts for this job.
 func MaxAttempts(n int) EnqueueOption {
 	return func(o *enqueueOptions) { o.maxAttempts = n }
 }
 
-// Enqueue stores job to run and returns its ID.
 func (q *Queue) Enqueue(ctx context.Context, job msg.Message, opts ...EnqueueOption) (string, error) {
 	now := q.opts.Clock.Now()
 	o := enqueueOptions{runAt: now, maxAttempts: q.opts.MaxAttempts}

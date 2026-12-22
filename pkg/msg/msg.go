@@ -1,11 +1,3 @@
-// Package msg holds what events and jobs share: messages named by a stable
-// kind, the handler shape, panic-safe calling and permanent errors.
-//
-//	type UserRegistered struct{ UserID, Email string }
-//	func (UserRegistered) Kind() string { return "auth.user_registered" }
-//
-//	events.Handle(bus, "send-welcome", func(ctx context.Context, e auth.UserRegistered) error { ... })
-//	jobs.Handle(q, "send-welcome", func(ctx context.Context, j mail.Welcome) error { ... })
 package msg
 
 import (
@@ -24,14 +16,12 @@ type Message interface {
 
 type Handler[T Message] func(ctx context.Context, m T) error
 
-// KindOf returns the kind of message type T.
 func KindOf[T Message]() string {
 	var zero T
 
 	return zero.Kind()
 }
 
-// Call runs h, turning a panic into an error.
 func Call[T Message](ctx context.Context, h Handler[T], m T) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -53,7 +43,6 @@ func Permanent(err error) error {
 	return permanent{err: err}
 }
 
-// IsPermanent reports whether err was marked with Permanent.
 func IsPermanent(err error) bool {
 	return errors.As(err, new(permanent))
 }

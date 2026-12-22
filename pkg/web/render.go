@@ -17,22 +17,11 @@ import (
 )
 
 type RendererOptions struct {
-	// ErrorPage renders the HTML error page for browsers; required. It gets
-	// the request so the page can show what the layout needs (e.g. the user).
 	ErrorPage func(r *http.Request, status int, message, requestID string) templ.Component
-
-	// Toast renders one toast, appended to the page's #toasts; required.
-	// pkg/ui's Toast fits.
-	Toast func(Toast) templ.Component
-
-	// Secret signs flash cookies (toasts carried across a redirect); at
-	// least secure.SecretMinLen bytes, required.
-	Secret []byte
-
-	// FieldText is the text for a field error; defaults to FieldMessage.
+	Toast     func(Toast) templ.Component
+	Secret    []byte
 	FieldText func(apperr.FieldError) string
-
-	Logger *slog.Logger // defaults to slog.Default()
+	Logger    *slog.Logger
 }
 
 func (o RendererOptions) withDefaults() RendererOptions {
@@ -72,25 +61,20 @@ func NewRenderer(opts RendererOptions) *Renderer {
 	return &Renderer{opts: opts, log: opts.Logger, flash: flash}
 }
 
-// FieldErrorID is the id of field's error slot, e.g. "error-items.0.name".
 func FieldErrorID(field string) string {
 	return fieldErrorPrefix + field
 }
 
-// FormErrorID is the id of the message slot of the form with id form:
-// "form-error-login".
 func FormErrorID(form string) string {
 	return formErrorPrefix + form
 }
 
-// Page writes c as an HTML page.
 func (rn *Renderer) Page(w http.ResponseWriter, r *http.Request, c templ.Component) {
 	w.Header().Set("Content-Type", htmlContentType)
 
 	rn.written(r, "render page", c.Render(r.Context(), w))
 }
 
-// Patch sends components to Datastar; each replaces the element with its id.
 func (rn *Renderer) Patch(w http.ResponseWriter, r *http.Request, cs ...templ.Component) {
 	sse := datastar.NewSSE(w, r)
 
@@ -164,7 +148,6 @@ func (rn *Renderer) patchAll(sse *datastar.ServerSentEventGenerator, cs []templ.
 	return errs
 }
 
-// appendToast adds t to the page's #toasts; a toast without text is none.
 func (rn *Renderer) appendToast(sse *datastar.ServerSentEventGenerator, t Toast) error {
 	if t.Text == "" {
 		return nil
@@ -246,13 +229,10 @@ func fillSlot(sse *datastar.ServerSentEventGenerator, id, text string) error {
 	)
 }
 
-// idSelector matches the element with id; unlike #id it survives dots and
-// anything else in the id.
 func idSelector(id string) string {
 	return `[id="` + cssStringEscaper.Replace(id) + `"]`
 }
 
-// cssStringEscaper escapes text for a double-quoted CSS string.
 var cssStringEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 
 // written logs a failed write: at DEBUG when the client is gone (nothing to

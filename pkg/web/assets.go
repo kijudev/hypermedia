@@ -14,13 +14,10 @@ import (
 // current hash is cached for good, so a deploy busts caches by itself.
 type Assets struct {
 	prefix string
-	hashes map[string]string // file name -> hash
+	hashes map[string]string
 	files  http.Handler
 }
 
-// NewAssets hashes every file in fsys once, to be served under prefix
-// ("/static/ui/"). It panics if fsys can't be read, which embedded files
-// never fail.
 func NewAssets(fsys fs.FS, prefix string) *Assets {
 	hashes := map[string]string{}
 
@@ -61,8 +58,6 @@ func (a *Assets) URL(name string) string {
 	return a.prefix + name + "?" + assetVersionParam + "=" + hash
 }
 
-// ServeHTTP serves a known file: cached for good with its current hash,
-// revalidated otherwise. Anything else, directories included, is a 404.
 func (a *Assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, a.prefix)
 

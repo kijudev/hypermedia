@@ -24,7 +24,6 @@ func (r *rule) check(empty, ok bool, code string, params ...any) {
 	r.v.add(r.field, code, params...)
 }
 
-// StringField validates a string.
 type StringField struct {
 	rule
 	value string
@@ -53,7 +52,6 @@ func (s *StringField) MaxLen(n int) *StringField {
 	return s
 }
 
-// Email accepts a bare address like "a@b.c", not "Name <a@b.c>".
 func (s *StringField) Email() *StringField {
 	addr, err := mail.ParseAddress(s.value)
 	s.check(s.value == "", err == nil && addr.Address == s.value, CodeEmail)
@@ -75,7 +73,6 @@ func (s *StringField) Must(ok func(string) bool, code string, params ...any) *St
 	return s
 }
 
-// Numeric is any integer or float type.
 type Numeric interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 |
 		~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr |
@@ -113,7 +110,6 @@ func (n *NumberField[T]) Must(ok func(T) bool, code string, params ...any) *Numb
 	return n
 }
 
-// SliceField validates a list as a whole; validate items with Sub and At.
 type SliceField[T any] struct {
 	rule
 	value []T

@@ -1,4 +1,3 @@
-/* Combobox: the listbox drops under the input. */
 @layer ui.components {
 	.combobox-control {
 		position: relative;

@@ -1,14 +1,3 @@
-// Package migrate applies each module's SQL migrations with goose.
-//
-// A module embeds its migrations and exports them under its own name, which
-// is its version table (goose_<name>), so modules stay self-contained:
-//
-//	//go:embed migrations/*.sql
-//	var migrations embed.FS
-//
-//	var Migrations = migrate.Module{Name: "auth", FS: migrations}
-//
-//	migrate.Up(ctx, db.Write, jobs.Migrations, auth.Migrations)
 package migrate
 
 import (

@@ -2,7 +2,6 @@ package ui
 
 import "hypermedia/pkg/web"
 
-// InputProps configure an Input.
 type InputProps struct {
 	Field
 	Type         string // "text" by default; email, password, number, date, ...
@@ -11,8 +10,7 @@ type InputProps struct {
 	Attrs        templ.Attributes
 }
 
-// Input is a labelled <input> with its hint and error slot. A password
-// input never shows a posted value.
+// A password input never shows a posted value.
 templ Input(p InputProps) {
 	@field(p.Field) {
 		<input
@@ -32,7 +30,6 @@ templ Input(p InputProps) {
 	}
 }
 
-// TextareaProps configure a Textarea.
 type TextareaProps struct {
 	Field
 	Rows        int // browser default when 0
@@ -40,7 +37,6 @@ type TextareaProps struct {
 	Attrs       templ.Attributes
 }
 
-// Textarea is a labelled <textarea> with its hint and error slot.
 templ Textarea(p TextareaProps) {
 	@field(p.Field) {
 		<textarea
@@ -56,7 +52,6 @@ templ Textarea(p TextareaProps) {
 	}
 }
 
-// SelectProps configure a Select.
 type SelectProps struct {
 	Field
 	Options     []Option
@@ -64,7 +59,6 @@ type SelectProps struct {
 	Attrs       templ.Attributes
 }
 
-// Select is a labelled <select> with its hint and error slot.
 templ Select(p SelectProps) {
 	@field(p.Field) {
 		<select
@@ -81,14 +75,12 @@ templ Select(p SelectProps) {
 	}
 }
 
-// CheckboxProps configure a Checkbox.
 type CheckboxProps struct {
 	Field
 	Checked bool // initially checked; after a failed post, what was posted
 	Attrs   templ.Attributes
 }
 
-// Checkbox is a single labelled checkbox posting "true" when checked.
 templ Checkbox(p CheckboxProps) {
 	<div class="field check">
 		<input
@@ -104,14 +96,12 @@ templ Checkbox(p CheckboxProps) {
 	</div>
 }
 
-// RadioGroupProps configure a RadioGroup.
 type RadioGroupProps struct {
 	Field
 	Options []Option
 	Attrs   templ.Attributes
 }
 
-// RadioGroup is a <fieldset> of radios, Label as its legend.
 templ RadioGroup(p RadioGroupProps) {
 	<fieldset
 		class="field radios"
@@ -137,7 +127,6 @@ templ RadioGroup(p RadioGroupProps) {
 	</fieldset>
 }
 
-// field wraps a control in its label, hint and error slot.
 templ field(f Field) {
 	<div class="field">
 		<label for={ f.Name }>{ f.Label }</label>

@@ -1,14 +1,3 @@
-// Package run starts an app's long-running services in order and stops them
-// in reverse, on SIGINT/SIGTERM or when one of them fails:
-//
-//	ctx, fail := context.WithCancelCause(context.Background())
-//	defer fail(nil)
-//
-//	err := run.Run(ctx, run.Options{Logger: logger}, bus, queue,
-//		web.NewServer(web.ServerOptions{Addr: addr, Handler: h, Fail: fail}))
-//
-// A service that fails while running calls fail(err); Run then shuts
-// everything down and returns err.
 package run
 
 import (

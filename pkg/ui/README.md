@@ -1,6 +1,6 @@
 # ui
 
-`pkg/ui` is the component kit: templ components, their stylesheet and the Datastar client, all embedded. It knows nothing about the app; [views](views.md) builds pages from it. It may import `pkg/web` (for the error slot contract), never the reverse.
+`pkg/ui` is the component kit: templ components, their stylesheet and the Datastar client, all embedded. It knows nothing about the app; [views](../views/README.md) builds pages from it. It may import `pkg/web` (for the error slot contract), never the reverse.
 
 ```
 pkg/ui/
@@ -41,7 +41,7 @@ pkg/ui/
 router.Handle(ui.StaticPrefix+"*", ui.Static()) // /static/ui/
 ```
 
-`Head()` links the kit's stylesheets in load order (the `stylesheets` list in `ui.go`) and Datastar. `Asset(name)` is a hashed URL (`/static/ui/css/button.css?v=e74f6cd70e54`) from [web.Assets](web.md#assets); files are hashed once on first use. Requests with the current hash are cached for a year, so a deploy busts caches by itself.
+`Head()` links the kit's stylesheets in load order (the `stylesheets` list in `ui.go`) and Datastar. `Asset(name)` is a hashed URL (`/static/ui/css/button.css?v=e74f6cd70e54`) from [web.Assets](../web/README.md#assets); files are hashed once on first use. Requests with the current hash are cached for a year, so a deploy busts caches by itself.
 
 Datastar is vendored, not loaded from a CDN: bump `datastar_version` in the justfile, run `just datastar`, commit `static/datastar.js`.
 
@@ -53,7 +53,7 @@ One file per concern under `static/css/`, each in a cascade layer. `tokens.css` 
 @layer ui.tokens, ui.reset, ui.base, ui.components, app;
 ```
 
-The app's stylesheet ([views](views.md#styles)) is all in layer `app`, so app rules win over the kit.
+The app's stylesheet ([views](../views/README.md#styles)) is all in layer `app`, so app rules win over the kit.
 
 **Tokens.** Every color, space, radius, border, shadow, size, duration and z-index lives in `tokens.css`; the other files use only `var(--...)`. Two tiers:
 
@@ -121,7 +121,7 @@ Forms keep `method` and `action`, so they still work without JS.
 
 Every props struct has `Attrs templ.Attributes` for extra attributes (`data-*`, ...).
 
-The handler side: on error, `formError(rn, w, r, err, views.RegisterPage)` in `cmd/web` (wrapping [web.Renderer.FormError](web.md#forms)) patches the slots for Datastar and renders the page again with the posted values for plain posts.
+The handler side: on error, `formError(rn, w, r, err, views.RegisterPage)` in `cmd/web` (wrapping [web.Renderer.FormError](../web/README.md#forms)) patches the slots for Datastar and renders the page again with the posted values for plain posts.
 
 ## Buttons
 
@@ -147,7 +147,7 @@ A native modal `<dialog>` with a title and a close button. Buttons open and clos
 | `LightDismiss` | close on a click outside (`closedby="any"`); off by default so forms keep their input |
 | `Open`         | render it open (non-modal): after a failed post from it without JS     |
 
-A form inside closes the dialog on success with [web.Renderer.CloseDialog](web.md#renderer) (patches, then `close()`; a redirect without JS). Errors fill the slots inside and the dialog stays open.
+A form inside closes the dialog on success with [web.Renderer.CloseDialog](../web/README.md#renderer) (patches, then `close()`; a redirect without JS). Errors fill the slots inside and the dialog stays open.
 
 ## Confirm
 
@@ -199,7 +199,7 @@ func (h x) countries(w http.ResponseWriter, r *http.Request) {
 
 ## Toasts
 
-`ui.Toasts(l.Toasts)` is the container, once per page in the layout, holding the flashes a redirect left. `ui.Toast(t)` is one toast; it is `web.RendererOptions.Toast`, so handlers never render it themselves (see [web.md](web.md#toasts-and-flash)).
+`ui.Toasts(l.Toasts)` is the container, once per page in the layout, holding the flashes a redirect left. `ui.Toast(t)` is one toast; it is `web.RendererOptions.Toast`, so handlers never render it themselves (see [web](../web/README.md#toasts-and-flash)).
 
 Success and info fade out after 5s (a CSS animation; Datastar removes the toast when it ends) and hovering pauses them; warnings and errors stay. Every toast has a close button (needs JS). Errors and warnings are `role="alert"`, the rest `role="status"`. Kind colors: `--color-success`, `--color-warning`, `--color-danger`, `--color-accent` (info); the delay is `--toast-delay`.
 
@@ -213,7 +213,7 @@ CSS classes, no components: `.stack` (vertical, `--size-content` wide), `.cluste
 
 ## Error slots
 
-Where [web.Renderer](web.md#errors) puts form error messages (errors outside a form become toasts). The controls and `Form` include theirs; use `FieldError` directly for custom markup. Slots stay in the DOM; an error response fills them by their contents and clears them on the next one. A field whose slot has a message gets the error border by CSS (`:has`), since Datastar patches don't touch the input.
+Where [web.Renderer](../web/README.md#errors) puts form error messages (errors outside a form become toasts). The controls and `Form` include theirs; use `FieldError` directly for custom markup. Slots stay in the DOM; an error response fills them by their contents and clears them on the next one. A field whose slot has a message gets the error border by CSS (`:has`), since Datastar patches don't touch the input.
 
 ```templ
 <input name="email" aria-describedby={ web.FieldErrorID("email") }/>

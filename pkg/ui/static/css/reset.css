@@ -1,5 +1,3 @@
-/* A small modern reset: predictable box sizing, no default margins,
-   media that fits its container, form controls that inherit the font. */
 @layer ui.reset {
 	*,
 	*::before,

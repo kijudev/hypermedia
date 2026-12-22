@@ -6,7 +6,7 @@
 
 ## Defining a job
 
-A job is a [msg](msg.md) message: a JSON-serializable struct with a stable kind name. The kind is stored in the database, so it must not change when the Go type is renamed.
+A job is a [msg](../msg/README.md) message: a JSON-serializable struct with a stable kind name. The kind is stored in the database, so it must not change when the Go type is renamed.
 
 ```go
 type Welcome struct{ UserID, To string }
@@ -48,7 +48,7 @@ With `Unique`, a skipped enqueue returns the existing job's ID. The key is free 
 
 ### In a transaction
 
-Enqueue next to the business write, so the job exists only if the transaction commits (see [sqlite.md](sqlite.md#transactions)):
+Enqueue next to the business write, so the job exists only if the transaction commits (see [sqlite](../sqlite/README.md#transactions)):
 
 ```go
 err := s.db.Tx(ctx, func(tx sqlite.DBTX) error {

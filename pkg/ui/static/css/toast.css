@@ -1,6 +1,4 @@
-/* Toasts: stacked in the bottom corner. Success and info fade out on their
-   own (Datastar removes them when the animation ends); hovering pauses
-   that. --toast-color is the kind's color, on the leading edge. */
+/* Success and info fade out; Datastar removes them when ui-toast-hide ends. */
 @layer ui.components {
 	.toasts {
 		position: fixed;

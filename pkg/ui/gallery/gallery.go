@@ -1,8 +1,3 @@
-// Package gallery is the ui kit's showcase: every component in its states,
-// plus a live demo form for busy states and server validation, with and
-// without JS. Mount it in development only:
-//
-//	router.Mount("/dev/ui", gallery.New(gallery.Options{Prefix: "/dev/ui", ...}))
 package gallery
 
 import (
@@ -20,31 +15,21 @@ import (
 )
 
 type Options struct {
-	// Prefix is where the gallery is mounted, e.g. "/dev/ui"; required.
-	Prefix string
-
-	// Renderer writes the responses; required.
+	Prefix   string
 	Renderer *web.Renderer
-
-	// Page wraps body in the app's page shell, so the gallery shows the
-	// app's styles and token overrides; required.
-	Page func(r *http.Request, title string, body templ.Component) templ.Component
+	Page     func(r *http.Request, title string, body templ.Component) templ.Component
 }
 
 type gallery struct {
 	opts  Options
-	loads *atomic.Int64 // how often the lazy dialog loaded, to show it's fresh
+	loads *atomic.Int64
 }
 
-// states are the posted states of the page's demo forms; one is set after
-// a failed post without JS.
 type states struct {
 	form   web.FormState
 	dialog web.FormState
 }
 
-// New returns the gallery's handler, serving Prefix and below. It panics
-// without the required options.
 func New(opts Options) http.Handler {
 	if opts.Prefix == "" || opts.Renderer == nil || opts.Page == nil {
 		panic("gallery: Options.Prefix, Renderer and Page are required")
@@ -76,8 +61,6 @@ func (g gallery) page(r *http.Request, st states) templ.Component {
 	return g.opts.Page(r, "UI gallery", galleryPage(g.opts.Prefix, st))
 }
 
-// submit validates the demo form after demoDelay: errors go back to the
-// form, success reloads the gallery.
 func (g gallery) submit(w http.ResponseWriter, r *http.Request) {
 	select {
 	case <-time.After(demoDelay):
@@ -104,8 +87,6 @@ func (g gallery) submit(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Redirect(w, r, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "Form sent."})
 }
 
-// dialogSubmit validates the dialog's form: errors stay in the dialog,
-// success closes it.
 func (g gallery) dialogSubmit(w http.ResponseWriter, r *http.Request) {
 	v := validate.New()
 	v.String("title", r.FormValue("title")).Required().MinLen(demoMinName)
@@ -121,8 +102,6 @@ func (g gallery) dialogSubmit(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.CloseDialog(w, r, dialogID, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "Project created."})
 }
 
-// dialogBody is the lazy dialog's content: patched in with JS, a page of
-// its own without (the dialog's Fallback).
 func (g gallery) dialogBody(w http.ResponseWriter, r *http.Request) {
 	body := lazyBody(g.loads.Add(1))
 
@@ -135,8 +114,6 @@ func (g gallery) dialogBody(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Page(w, r, g.opts.Page(r, "Lazy dialog", body))
 }
 
-// countries answers the combobox: the countries whose name contains what
-// was typed, at most maxCountries.
 func (g gallery) countries(w http.ResponseWriter, r *http.Request) {
 	q := strings.ToLower(ui.ComboboxQuery(r, countryID))
 
@@ -154,36 +131,30 @@ func (g gallery) countries(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Patch(w, r, ui.ComboboxOptions(countryID, found))
 }
 
-// toast shows a toast of the posted kind next to the current page.
 func (g gallery) toast(w http.ResponseWriter, r *http.Request) {
 	kind := web.ToastKind(r.FormValue("kind"))
 	g.opts.Renderer.Notify(w, r, web.Toast{Kind: kind, Text: toastTexts[kind]})
 }
 
-// flash redirects with a toast, as after a successful post.
 func (g gallery) flash(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Redirect(w, r, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "This toast came through a redirect."})
 }
 
-// fail errors outside any form, which shows as an error toast.
 func (g gallery) fail(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Error(w, r, apperr.Unavailable("The service is down, try again later."))
 }
 
-// confirmOK closes its Confirm: the action went through.
 func (g gallery) confirmOK(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.CloseDialog(w, r, confirmOKID, g.opts.Prefix, web.Toast{Kind: web.Success, Text: "Device signed out."})
 }
 
-// confirmBad fails, to show an error inside the Confirm's dialog.
 func (g gallery) confirmBad(w http.ResponseWriter, r *http.Request) {
 	g.opts.Renderer.Error(w, r, apperr.Conflict("This was already done."))
 }
 
 var (
-	roles = []ui.Option{{Value: "admin", Label: "Admin"}, {Value: "editor", Label: "Editor"}, {Value: "viewer", Label: "Viewer"}}
-	plans = []ui.Option{{Value: "free", Label: "Free"}, {Value: "pro", Label: "Pro"}}
-
+	roles      = []ui.Option{{Value: "admin", Label: "Admin"}, {Value: "editor", Label: "Editor"}, {Value: "viewer", Label: "Viewer"}}
+	plans      = []ui.Option{{Value: "free", Label: "Free"}, {Value: "pro", Label: "Pro"}}
 	toastKinds = []web.ToastKind{web.Success, web.Info, web.Warning, web.Error}
 	toastTexts = map[web.ToastKind]string{
 		web.Success: "Saved. This hides by itself; hover to keep it.",
@@ -191,7 +162,6 @@ var (
 		web.Warning: "Careful: warnings stay until closed.",
 		web.Error:   "Something failed: errors stay until closed.",
 	}
-
 	countries = []ui.Option{
 		{Value: "AR", Label: "Argentina"}, {Value: "AU", Label: "Australia"}, {Value: "AT", Label: "Austria"},
 		{Value: "BE", Label: "Belgium"}, {Value: "BR", Label: "Brazil"}, {Value: "CA", Label: "Canada"},

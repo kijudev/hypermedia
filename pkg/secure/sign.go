@@ -4,12 +4,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
-	"errors"
 	"strings"
 )
-
-// ErrSecretTooShort is NewSigner's error for a secret under SecretMinLen.
-var ErrSecretTooShort = errors.New("secure: secret key too short")
 
 // Signer signs short values with HMAC-SHA256, so they can travel through
 // the client (cookies, links) and come back unchanged. The key is derived
@@ -19,8 +15,6 @@ type Signer struct {
 	key []byte
 }
 
-// NewSigner derives purpose's key from secret, which must be at least
-// SecretMinLen bytes.
 func NewSigner(secret []byte, purpose string) (*Signer, error) {
 	if len(secret) < SecretMinLen {
 		return nil, ErrSecretTooShort
@@ -38,7 +32,6 @@ func (s *Signer) Sign(data []byte) string {
 	return base64.RawURLEncoding.EncodeToString(data) + signSeparator + base64.RawURLEncoding.EncodeToString(s.mac(data))
 }
 
-// Verify returns the data of a value from Sign, and whether it is intact.
 func (s *Signer) Verify(signed string) ([]byte, bool) {
 	encData, encMAC, ok := strings.Cut(signed, signSeparator)
 	if !ok {

@@ -8,7 +8,7 @@ import (
 	"hypermedia/pkg/secure"
 )
 
-const tokenLen = 43 // 32 bytes as unpadded base64url
+const tokenLen = 43
 
 func TestToken(t *testing.T) {
 	tok := secure.GenerateToken()

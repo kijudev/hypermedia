@@ -26,7 +26,6 @@ func HashToken(token string) []byte {
 	return sum[:]
 }
 
-// CompareHashes compares two hashes in constant time.
 func CompareHashes(a, b []byte) bool {
 	return subtle.ConstantTimeCompare(a, b) == 1
 }

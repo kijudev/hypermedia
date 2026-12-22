@@ -13,22 +13,19 @@ import (
 // without JS: the posted values and the error messages. The zero value is a
 // fresh form.
 type FormState struct {
-	Values  url.Values        // posted values; nil when the form wasn't posted
-	Message string            // form-level message
-	Errors  map[string]string // field name -> message
+	Values  url.Values // posted values; nil when the form wasn't posted
+	Message string
+	Errors  map[string]string
 }
 
-// Posted reports whether the state comes from a post (not a fresh form).
 func (f FormState) Posted() bool {
 	return f.Values != nil
 }
 
-// Value is the posted value of the field name.
 func (f FormState) Value(name string) string {
 	return f.Values.Get(name)
 }
 
-// Error is the message of the field name, empty if it has none.
 func (f FormState) Error(name string) string {
 	return f.Errors[name]
 }

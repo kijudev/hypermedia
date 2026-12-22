@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	_ "embed"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -17,21 +16,15 @@ import (
 	"hypermedia/pkg/validate"
 )
 
-// Field error codes of CheckPassword, next to the validate.Code* ones.
 const (
-	CodeCommonPassword = "common"         // on a list of common passwords
-	CodeContainsEmail  = "contains_email" // contains the email's local part
+	CodeCommonPassword = "common"
+	CodeContainsEmail  = "contains_email"
 )
 
-// ErrPasswordHash is returned by Verify for a stored hash it can't parse.
-var ErrPasswordHash = errors.New("secure: malformed password hash")
-
-// PasswordOptions are the Argon2id parameters for new hashes. Zero values
-// get the OWASP defaults (DefaultArgon2*).
 type PasswordOptions struct {
 	Memory  uint32 // KiB; DefaultArgon2Memory
-	Time    uint32 // passes; DefaultArgon2Time
-	Threads uint8  // DefaultArgon2Threads
+	Time    uint32
+	Threads uint8
 }
 
 func (o PasswordOptions) withDefaults() PasswordOptions {
@@ -61,8 +54,6 @@ func NewPasswords(opts PasswordOptions) *Passwords {
 	return &Passwords{opts: opts.withDefaults()}
 }
 
-// Hash returns a PHC string with a fresh random salt:
-// $argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>.
 func (p *Passwords) Hash(password string) string {
 	salt := make([]byte, argon2SaltSize)
 	rand.Read(salt) // never fails; see crypto/rand
@@ -130,7 +121,6 @@ func decodePHC(hash string) (o PasswordOptions, salt, key []byte, err error) {
 //go:embed common_passwords.txt
 var commonPasswordsFile string
 
-// commonPasswords is the blocklist as a set, built on first use.
 var commonPasswords = sync.OnceValue(func() map[string]struct{} {
 	set := map[string]struct{}{}
 

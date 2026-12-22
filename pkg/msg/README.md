@@ -1,6 +1,6 @@
 # msg
 
-`pkg/msg` is what [events](events.md) and [jobs](jobs.md) share, so both read the same:
+`pkg/msg` is what [events](../events/README.md) and [jobs](../jobs/README.md) share, so both read the same:
 
 | events                            | jobs                          |
 | --------------------------------- | ----------------------------- |

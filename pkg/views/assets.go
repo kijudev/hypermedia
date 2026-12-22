@@ -12,7 +12,6 @@ import (
 //go:embed static
 var static embed.FS
 
-// assets hashes the app's embedded files on first use.
 var assets = sync.OnceValue(func() *web.Assets {
 	files, err := fs.Sub(static, "static")
 	if err != nil {
@@ -22,12 +21,10 @@ var assets = sync.OnceValue(func() *web.Assets {
 	return web.NewAssets(files, StaticPrefix)
 })
 
-// Asset is the hashed URL of an app file, e.g. "app.css".
 func Asset(name string) string {
 	return assets().URL(name)
 }
 
-// Static serves the app's files under StaticPrefix.
 func Static() http.Handler {
 	return assets()
 }

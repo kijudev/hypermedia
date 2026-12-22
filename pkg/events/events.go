@@ -1,25 +1,7 @@
-// Package events is an in-memory, asynchronous event bus. Events are
-// msg.Messages, matched to handlers by kind.
-//
-//	type UserRegistered struct{ UserID, Email string }
-//	func (UserRegistered) Kind() string { return "auth.user_registered" }
-//
-//	events.Handle(bus, "send-welcome", func(ctx context.Context, e auth.UserRegistered) error {
-//		_, err := q.Enqueue(ctx, mail.Welcome{To: e.Email})
-//		return err
-//	})
-//
-//	err := bus.Publish(ctx, auth.UserRegistered{UserID: u.ID, Email: u.Email})
-//
-// An event can have many handlers; each has its own goroutine and buffered
-// queue and gets events in publish order. Events live only in memory and are
-// lost on a crash: work that must happen goes through a job, enqueued by the
-// handler.
 package events
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -29,8 +11,6 @@ import (
 	"hypermedia/pkg/msg"
 	"hypermedia/pkg/run"
 )
-
-var ErrClosed = errors.New("events: bus closed")
 
 type Options struct {
 	Buffer int
@@ -50,20 +30,18 @@ func (o Options) withDefaults() Options {
 }
 
 type Bus struct {
-	opts Options
-	log  *slog.Logger
-
+	opts     Options
+	log      *slog.Logger
 	mu       sync.RWMutex
 	handlers map[string][]*handler
 	started  bool
 	closed   bool
 	inflight sync.WaitGroup
-
-	done   chan struct{}
-	sealed chan struct{}
-	hard   context.Context
-	stop   context.CancelFunc
-	wg     sync.WaitGroup
+	done     chan struct{}
+	sealed   chan struct{}
+	hard     context.Context
+	stop     context.CancelFunc
+	wg       sync.WaitGroup
 }
 
 type envelope struct {
@@ -157,7 +135,6 @@ func (b *Bus) Publish(ctx context.Context, e msg.Message) error {
 	return nil
 }
 
-// send queues env for h, waiting only when the queue is full.
 func (b *Bus) send(ctx context.Context, h *handler, env envelope) error {
 	select {
 	case h.queue <- env:
@@ -245,8 +222,6 @@ func (b *Bus) work(h *handler) {
 	}
 }
 
-// drain handles what is left in h's queue until it is empty or Shutdown's
-// ctx ends.
 func (b *Bus) drain(h *handler) {
 	for b.hard.Err() == nil {
 		select {

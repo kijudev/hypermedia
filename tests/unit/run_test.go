@@ -11,7 +11,6 @@ import (
 	"hypermedia/pkg/run"
 )
 
-// fakeService records Start and Shutdown calls in a shared log.
 type fakeService struct {
 	name     string
 	log      *callLog

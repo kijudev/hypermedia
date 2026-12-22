@@ -99,7 +99,7 @@ if ok && needsRehash {
 
 ### Policy
 
-`CheckPassword(password, email)` follows NIST 800-63B: length only, no composition rules. It returns `""` or a [validate](validate.md) code with params:
+`CheckPassword(password, email)` follows NIST 800-63B: length only, no composition rules. It returns `""` or a [validate](../validate/README.md) code with params:
 
 ```go
 code, params := secure.CheckPassword(in.Password, in.Email)
